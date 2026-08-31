@@ -245,7 +245,7 @@ export function ContactsPage() {
         </Button>
       </div>
 
-      {error ? <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-body-sm text-red-700">{error}</div> : null}
+      {error ? <div className="rounded bg-destructive-container px-3 py-2.5 text-body-sm text-destructive-container-foreground">{error}</div> : null}
 
       <div className="flex flex-1 flex-col overflow-hidden rounded-lg border border-outline-variant bg-surface-container-lowest shadow-sm">
         <div className="flex items-center justify-between border-b border-outline-variant bg-surface-bright px-4 py-3">

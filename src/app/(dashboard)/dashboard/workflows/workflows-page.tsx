@@ -220,15 +220,15 @@ function executionStatusLabel(status: WorkflowExecution["status"]): string {
 
 function executionStatusClass(status: WorkflowExecution["status"]): string {
   if (status === "completed") {
-    return "bg-emerald-100 text-emerald-700";
+    return "bg-success-container text-success-container-foreground";
   }
   if (status === "failed") {
-    return "bg-red-100 text-red-700";
+    return "bg-destructive-container text-destructive-container-foreground";
   }
   if (status === "running") {
-    return "bg-amber-100 text-amber-700";
+    return "bg-warning-container text-warning-container-foreground";
   }
-  return "bg-slate-100 text-slate-600";
+  return "bg-surface-container text-secondary";
 }
 
 function logEntryLabel(entry: WorkflowExecutionLogEntry): string {
@@ -553,7 +553,7 @@ export function WorkflowsPage() {
             Actualizar
           </Button>
         </div>
-        {error ? <div className="m-4 rounded border border-red-200 bg-red-50 px-3 py-2 text-body-sm text-red-700">{error}</div> : null}
+        {error ? <div className="m-4 rounded bg-destructive-container px-3 py-2.5 text-body-sm text-destructive-container-foreground">{error}</div> : null}
         <div className="max-h-[28rem] overflow-y-auto md:h-[calc(100vh-12rem)] md:max-h-none">
           {loading ? (
             <SkeletonList items={3} />
@@ -572,7 +572,7 @@ export function WorkflowsPage() {
                     <p className="truncate text-sm font-semibold">{workflow.name}</p>
                     <p className="mt-1 truncate text-xs text-muted-foreground">{describeTrigger(workflow.trigger)}</p>
                   </div>
-                  <span className={`rounded px-1.5 py-0.5 text-xs ${workflow.isActive ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
+                  <span className={`rounded px-1.5 py-0.5 text-xs ${workflow.isActive ? "bg-success-container text-success-container-foreground" : "bg-surface-container text-secondary"}`}>
                     {workflow.isActive ? "Activa" : "Inactiva"}
                   </span>
                 </div>

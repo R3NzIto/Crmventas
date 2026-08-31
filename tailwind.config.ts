@@ -30,8 +30,21 @@ const config: Config = {
           variant: "hsl(var(--on-surface-variant))"
         },
         "on-background": "hsl(var(--on-background))",
-        success: "hsl(var(--success))",
-        warning: "hsl(var(--warning))",
+        success: {
+          DEFAULT: "hsl(var(--success))",
+          container: "hsl(var(--success-container))",
+          "container-foreground": "hsl(var(--success-container-foreground))"
+        },
+        warning: {
+          DEFAULT: "hsl(var(--warning))",
+          container: "hsl(var(--warning-container))",
+          "container-foreground": "hsl(var(--warning-container-foreground))"
+        },
+        info: {
+          DEFAULT: "hsl(var(--info))",
+          container: "hsl(var(--info-container))",
+          "container-foreground": "hsl(var(--info-container-foreground))"
+        },
         primary: {
           DEFAULT: "hsl(var(--primary))",
           foreground: "hsl(var(--primary-foreground))",

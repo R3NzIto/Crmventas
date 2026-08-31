@@ -8,12 +8,12 @@ import { getDashboardMetrics } from "@/services/dashboard-metrics.service";
 
 function scoreClass(score: number): string {
   if (score >= 80) {
-    return "bg-emerald-100 text-emerald-700";
+    return "bg-success-container text-success-container-foreground";
   }
   if (score >= 60) {
-    return "bg-amber-100 text-amber-700";
+    return "bg-warning-container text-warning-container-foreground";
   }
-  return "bg-slate-100 text-slate-600";
+  return "bg-surface-container text-secondary";
 }
 
 function formatCurrency(value: number): string {
@@ -57,11 +57,10 @@ export default async function DashboardRoute() {
     <section className="mx-auto flex w-full max-w-[1600px] flex-col gap-stack-lg p-container-padding">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-label-sm uppercase text-primary">Visión general</p>
           <h1 data-testid="dashboard-title" className="text-display-lg text-on-background">
             Resumen comercial
           </h1>
-          <p className="text-body-md text-secondary">Actividad de ventas, leads e inbox del workspace.</p>
+          <p className="mt-1 text-body-md text-secondary">Actividad de ventas, leads e inbox del workspace.</p>
         </div>
         <Link
           href="/dashboard/pipelines"
@@ -72,24 +71,45 @@ export default async function DashboardRoute() {
         </Link>
       </div>
 
+      {/*
+        Bento asimetrico en vez de cuatro tarjetas identicas en fila: la metrica
+        principal ocupa el doble y las secundarias la acompañan. Cuatro cajas del
+        mismo tamaño no dicen cual importa.
+      */}
       <div className="grid gap-gutter sm:grid-cols-2 xl:grid-cols-4">
-        {metrics.cards.map((card) => (
-          <article key={card.label} className="rounded-lg border border-outline-variant bg-surface-container-lowest p-4 shadow-sm transition-colors hover:bg-surface-bright">
-            <div className="mb-2 flex items-center justify-between">
-              <p className="text-label-sm uppercase text-secondary">{card.label}</p>
-              <TrendingUp className="h-4 w-4 text-secondary" />
-            </div>
-            <p className="text-display-md text-on-surface">{card.value}</p>
-            <p className="mt-1 text-body-sm text-secondary">{card.helper}</p>
-          </article>
-        ))}
+        {metrics.cards.map((card) =>
+          card.emphasis ? (
+            <article
+              key={card.label}
+              className="flex flex-col justify-between rounded-xl bg-primary p-5 text-primary-foreground shadow-md sm:col-span-2"
+            >
+              <div className="flex items-center justify-between">
+                <p className="text-label-md font-medium text-primary-foreground/75">{card.label}</p>
+                <TrendingUp className="h-4 w-4 text-primary-foreground/60" strokeWidth={1.75} />
+              </div>
+              <div className="mt-6">
+                <p className="text-[2.25rem] font-semibold leading-none tracking-[-0.03em]">{card.value}</p>
+                <p className="mt-2 text-body-sm text-primary-foreground/70">{card.helper}</p>
+              </div>
+            </article>
+          ) : (
+            <article
+              key={card.label}
+              className="rounded-xl border border-outline-variant bg-surface-container-lowest p-4 shadow-sm transition-colors duration-200 hover:border-outline hover:bg-surface-bright"
+            >
+              <p className="text-label-md font-medium text-secondary">{card.label}</p>
+              <p className="mt-3 text-display-md text-on-surface">{card.value}</p>
+              <p className="mt-1 text-body-sm text-secondary">{card.helper}</p>
+            </article>
+          )
+        )}
       </div>
 
       <div className="grid gap-stack-lg xl:grid-cols-[1.25fr_0.75fr]">
-        <section className="rounded-lg border border-outline-variant bg-surface-container-lowest shadow-sm">
-          <div className="flex items-center justify-between border-b border-outline-variant bg-surface-bright p-4">
+        <section className="rounded-xl border border-outline-variant bg-surface-container-lowest shadow-sm">
+          <div className="flex items-center justify-between border-b border-outline-variant px-5 py-4">
             <div>
-              <h2 data-testid="dashboard-pipeline-section" className="text-label-md uppercase text-secondary">
+              <h2 data-testid="dashboard-pipeline-section" className="text-headline-sm text-on-surface">
                 Pipeline activo
               </h2>
               <p className="text-body-sm text-secondary">Deals abiertos por etapa.</p>
@@ -118,9 +138,9 @@ export default async function DashboardRoute() {
           </div>
         </section>
 
-        <section className="rounded-lg border border-outline-variant bg-surface-container-lowest shadow-sm">
-          <div className="border-b border-outline-variant bg-surface-bright p-4">
-            <h2 className="text-label-md uppercase text-secondary">Accesos rápidos</h2>
+        <section className="rounded-xl border border-outline-variant bg-surface-container-lowest shadow-sm">
+          <div className="border-b border-outline-variant px-5 py-4">
+            <h2 className="text-headline-sm text-on-surface">Accesos rápidos</h2>
             <p className="text-body-sm text-secondary">Entradas directas al flujo diario.</p>
           </div>
           <div className="grid gap-2 p-4">
@@ -141,10 +161,10 @@ export default async function DashboardRoute() {
       </div>
 
       <div className="grid gap-stack-lg xl:grid-cols-2">
-        <section className="rounded-lg border border-outline-variant bg-surface-container-lowest shadow-sm">
-          <div className="flex items-center justify-between border-b border-outline-variant bg-surface-bright p-4">
+        <section className="rounded-xl border border-outline-variant bg-surface-container-lowest shadow-sm">
+          <div className="flex items-center justify-between border-b border-outline-variant px-5 py-4">
             <div>
-              <h2 data-testid="dashboard-leads-section" className="flex items-center gap-2 text-label-md uppercase text-secondary">
+              <h2 data-testid="dashboard-leads-section" className="flex items-center gap-2 text-headline-sm text-on-surface">
                 <Sparkles className="h-4 w-4" />
                 Leads IA prioritarios
               </h2>
@@ -173,10 +193,10 @@ export default async function DashboardRoute() {
           </div>
         </section>
 
-        <section className="rounded-lg border border-outline-variant bg-surface-container-lowest shadow-sm">
-          <div className="flex items-center justify-between border-b border-outline-variant bg-surface-bright p-4">
+        <section className="rounded-xl border border-outline-variant bg-surface-container-lowest shadow-sm">
+          <div className="flex items-center justify-between border-b border-outline-variant px-5 py-4">
             <div>
-              <h2 data-testid="dashboard-inbox-section" className="flex items-center gap-2 text-label-md uppercase text-secondary">
+              <h2 data-testid="dashboard-inbox-section" className="flex items-center gap-2 text-headline-sm text-on-surface">
                 <Inbox className="h-4 w-4" />
                 Inbox reciente
               </h2>

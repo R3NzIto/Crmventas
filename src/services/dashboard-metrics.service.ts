@@ -4,6 +4,8 @@ export interface DashboardMetricCard {
   label: string;
   value: string;
   helper: string;
+  /** La metrica principal del workspace: se destaca en el tablero. */
+  emphasis?: boolean;
 }
 
 export interface DashboardRecentLead {
@@ -120,8 +122,10 @@ export async function getDashboardMetrics(agencyId: string): Promise<DashboardMe
 
   return {
     cards: [
+      // El valor del pipeline encabeza: es la metrica por la que se mira un CRM de ventas.
+      { label: "Pipeline abierto", value: currency(pipelineValue), helper: `${openDealCount} oportunidades en juego`, emphasis: true },
       { label: "Contactos", value: String(contactCount), helper: "Base total del workspace" },
-      { label: "Deals abiertos", value: String(openDealCount), helper: currency(pipelineValue) },
+      { label: "Deals abiertos", value: String(openDealCount), helper: "Oportunidades sin cerrar" },
       { label: "Inbox sin leer", value: String(unreadConversations), helper: "Conversaciones con respuesta pendiente" },
       { label: "Leads calientes", value: String(hotLeadCount), helper: "Score IA de 80 o mas" }
     ],

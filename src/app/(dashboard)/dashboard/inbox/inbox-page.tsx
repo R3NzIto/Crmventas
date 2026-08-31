@@ -68,9 +68,9 @@ const channelLabels: Record<Channel, string> = {
 };
 
 const channelStyles: Record<Channel, string> = {
-  email: "bg-blue-100 text-blue-700",
-  sms: "bg-amber-100 text-amber-700",
-  whatsapp: "bg-emerald-100 text-emerald-700"
+  email: "bg-info-container text-info-container-foreground",
+  sms: "bg-warning-container text-warning-container-foreground",
+  whatsapp: "bg-success-container text-success-container-foreground"
 };
 
 function contactName(contact: InboxContact): string {
@@ -89,22 +89,22 @@ function ChannelIcon({ channel }: { channel: Channel }) {
 
 function leadScoreClass(score: number): string {
   if (score >= 80) {
-    return "bg-emerald-100 text-emerald-700";
+    return "bg-success-container text-success-container-foreground";
   }
   if (score >= 60) {
-    return "bg-amber-100 text-amber-700";
+    return "bg-warning-container text-warning-container-foreground";
   }
-  return "bg-slate-100 text-slate-600";
+  return "bg-surface-container text-secondary";
 }
 
 function statusClass(status: Status): string {
   if (status === "OPEN") {
-    return "bg-emerald-100 text-emerald-700";
+    return "bg-success-container text-success-container-foreground";
   }
   if (status === "SNOOZED") {
-    return "bg-amber-100 text-amber-700";
+    return "bg-warning-container text-warning-container-foreground";
   }
-  return "bg-slate-100 text-slate-600";
+  return "bg-surface-container text-secondary";
 }
 
 function statusLabel(status: Status): string {
@@ -280,7 +280,7 @@ export function InboxPage() {
           </select>
         </div>
         <div className="max-h-[32rem] overflow-y-auto md:h-[calc(100vh-13rem)] md:max-h-none">
-          {error ? <p className="p-4 text-body-sm text-red-600">{error}</p> : null}
+          {error ? <p className="p-4 text-body-sm text-destructive">{error}</p> : null}
           {listLoading ? <SkeletonList items={5} /> : null}
           {!listLoading && !error && conversations.length === 0 ? (
             <p className="p-4 text-body-sm text-secondary">No se encontraron conversaciones.</p>
@@ -348,7 +348,7 @@ export function InboxPage() {
                     </span>
                     {selected.unreadCount > 0 ? <span className="rounded bg-primary px-2 py-0.5 text-xs text-primary-foreground">Sin leer</span> : null}
                     {selected.contact.tags.includes("hot-lead") ? (
-                      <span data-testid="inbox-hot-lead-badge" className="rounded bg-red-100 px-2 py-0.5 text-xs text-red-700">
+                      <span data-testid="inbox-hot-lead-badge" className="rounded bg-destructive-container px-2 py-0.5 text-xs text-destructive-container-foreground">
                         Hot lead
                       </span>
                     ) : null}
@@ -373,9 +373,9 @@ export function InboxPage() {
                 </Button>
               </div>
             </header>
-            {actionError ? <div className="border-b border-red-200 bg-red-50 px-4 py-2 text-body-sm text-red-700">{actionError}</div> : null}
+            {actionError ? <div className="border-b border-outline-variant bg-destructive-container px-4 py-2 text-body-sm text-destructive-container-foreground">{actionError}</div> : null}
             {selected.leadQualifications[0] ? (
-              <div className="border-b border-outline-variant bg-emerald-50 px-4 py-3 text-body-sm">
+              <div className="border-b border-outline-variant bg-success-container px-4 py-3 text-body-sm">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={cn("rounded px-2 py-0.5 text-xs font-medium", leadScoreClass(selected.leadQualifications[0].leadScore))}>
                     Lead {selected.leadQualifications[0].leadScore}
@@ -383,7 +383,7 @@ export function InboxPage() {
                   <span className="rounded bg-background px-2 py-0.5 text-xs">{selected.leadQualifications[0].intent}</span>
                   <span className="rounded bg-background px-2 py-0.5 text-xs">{selected.leadQualifications[0].urgency}</span>
                 </div>
-                <p className="mt-2 text-emerald-950">{selected.leadQualifications[0].recommendedAction}</p>
+                <p className="mt-2 text-success-container-foreground">{selected.leadQualifications[0].recommendedAction}</p>
               </div>
             ) : null}
             <div className="grid gap-3 border-b border-outline-variant bg-surface-container-lowest p-4 lg:grid-cols-[1fr_auto]">

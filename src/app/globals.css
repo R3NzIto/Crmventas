@@ -63,8 +63,17 @@
   --destructive-container: 4 70% 95%;
   --destructive-container-foreground: 4 70% 30%;
 
+  /* Estados semanticos. Existen en las dos variantes para que los badges no
+     queden como chips de tema claro flotando sobre la UI oscura. */
   --success: 152 55% 30%;
+  --success-container: 152 55% 93%;
+  --success-container-foreground: 152 65% 22%;
   --warning: 38 70% 40%;
+  --warning-container: 38 85% 92%;
+  --warning-container-foreground: 33 75% 28%;
+  --info: 212 55% 42%;
+  --info-container: 212 70% 94%;
+  --info-container-foreground: 212 65% 30%;
 
   /* Sombras tintadas con el hue de la paleta. El negro puro a baja opacidad
      de Tailwind lava el color de las superficies. */
@@ -125,7 +134,14 @@
   --destructive-container-foreground: 4 70% 90%;
 
   --success: 152 45% 60%;
+  --success-container: 152 35% 18%;
+  --success-container-foreground: 152 50% 80%;
   --warning: 38 65% 62%;
+  --warning-container: 36 45% 18%;
+  --warning-container-foreground: 38 70% 78%;
+  --info: 212 60% 68%;
+  --info-container: 212 40% 20%;
+  --info-container-foreground: 212 60% 82%;
 
   --shadow-color: 215 60% 2%;
   --shadow-sm: 0 1px 2px hsl(var(--shadow-color) / 0.4), 0 1px 3px hsl(var(--shadow-color) / 0.3);

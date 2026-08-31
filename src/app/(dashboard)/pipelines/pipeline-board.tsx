@@ -74,12 +74,12 @@ function dealOrigin(deal: PipelineDeal): string {
 
 function originClass(origin: string): string {
   if (origin === "Formulario") {
-    return "bg-blue-100 text-blue-700";
+    return "bg-info-container text-info-container-foreground";
   }
   if (origin === "IA") {
-    return "bg-emerald-100 text-emerald-700";
+    return "bg-success-container text-success-container-foreground";
   }
-  return "bg-slate-100 text-slate-600";
+  return "bg-surface-container text-secondary";
 }
 
 function statusLabel(status: PipelineDeal["status"]): string {
@@ -503,7 +503,7 @@ export function PipelineBoard() {
       </div>
 
       <div className="flex-1 overflow-auto p-container-padding">
-        {error ? <div className="mb-4 rounded border border-red-200 bg-red-50 px-3 py-2 text-body-sm text-red-700">{error}</div> : null}
+        {error ? <div className="mb-4 rounded bg-destructive-container px-3 py-2.5 text-body-sm text-destructive-container-foreground">{error}</div> : null}
 
         {loading ? (
           <div className="grid gap-4 md:grid-cols-3"><SkeletonPanel /><SkeletonPanel /><SkeletonPanel /></div>

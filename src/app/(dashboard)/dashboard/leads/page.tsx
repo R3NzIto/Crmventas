@@ -41,12 +41,12 @@ function contactName(lead: LeadQualification): string {
 
 function scoreClass(score: number): string {
   if (score >= 80) {
-    return "bg-emerald-100 text-emerald-700";
+    return "bg-success-container text-success-container-foreground";
   }
   if (score >= 60) {
-    return "bg-amber-100 text-amber-700";
+    return "bg-warning-container text-warning-container-foreground";
   }
-  return "bg-slate-100 text-slate-600";
+  return "bg-surface-container text-secondary";
 }
 
 export default function LeadsRoute() {
@@ -130,7 +130,7 @@ export default function LeadsRoute() {
         </select>
       </div>
 
-      {error ? <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-body-sm text-red-700">{error}</div> : null}
+      {error ? <div className="rounded bg-destructive-container px-3 py-2.5 text-body-sm text-destructive-container-foreground">{error}</div> : null}
 
       <div className="flex flex-col gap-unit">
         {loading ? (

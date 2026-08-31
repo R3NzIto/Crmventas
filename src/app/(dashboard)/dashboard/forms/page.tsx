@@ -347,7 +347,7 @@ export default function DashboardFormsRoute() {
             Actualizar
           </Button>
         </div>
-        {error ? <div className="m-4 rounded border border-red-200 bg-red-50 px-3 py-2 text-body-sm text-red-700">{error}</div> : null}
+        {error ? <div className="m-4 rounded bg-destructive-container px-3 py-2.5 text-body-sm text-destructive-container-foreground">{error}</div> : null}
         <div className="max-h-[28rem] overflow-y-auto md:h-[calc(100vh-12rem)] md:max-h-none">
           {loading ? (
             <SkeletonList items={3} />
