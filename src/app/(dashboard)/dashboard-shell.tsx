@@ -5,6 +5,7 @@ import { signOut } from "next-auth/react";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Button } from "@/components/ui/button";
 import { DashboardNav } from "@/app/(dashboard)/dashboard-nav";
+import { CommandPalette } from "@/components/ui/command-palette";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { brandPalette, isValidBrandColor } from "@/lib/brand";
 
@@ -77,6 +78,7 @@ export function DashboardShell({ children }: Readonly<{ children: React.ReactNod
           <p className="truncate text-label-sm text-secondary">CRM, inbox, formularios y automatizaciones</p>
         </div>
         <div className="flex items-center gap-stack-sm">
+          <CommandPalette />
           <ThemeToggle />
           <Button variant="ghost" className="h-9 w-9 px-0 text-secondary hover:bg-surface-container-low hover:text-primary" aria-label="Notificaciones">
             <Bell className="h-4 w-4" />
