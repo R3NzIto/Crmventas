@@ -1,12 +1,13 @@
 "use client";
 
-import { Copy, Edit, ExternalLink, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Copy, Edit, ExternalLink, FileText, Inbox, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SkeletonList } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
 
 type FormFieldType = "text" | "email" | "phone" | "textarea" | "select" | "checkbox";
 
@@ -352,7 +353,7 @@ export default function DashboardFormsRoute() {
           {loading ? (
             <SkeletonList items={3} />
           ) : forms.length === 0 ? (
-            <p className="p-4 text-body-sm text-secondary">Todavía no hay formularios.</p>
+            <EmptyState icon={FileText} title="Todavía no hay formularios" description="Creá uno para empezar a capturar leads desde tu sitio." compact />
           ) : (
             forms.map((form) => (
               <button
@@ -423,7 +424,7 @@ export default function DashboardFormsRoute() {
                 <h3 className="font-semibold">Envios recientes</h3>
               </div>
               {selectedForm.submissions.length === 0 ? (
-                <p className="p-4 text-sm text-muted-foreground">Todavía no hay envíos.</p>
+                <EmptyState icon={Inbox} title="Sin envíos" description="Compartí el link público del formulario para recibir el primero." compact />
               ) : (
                 <div className="divide-y">
                   {selectedForm.submissions.map((submission) => (
@@ -440,7 +441,9 @@ export default function DashboardFormsRoute() {
             </div>
           </div>
         ) : (
-          <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Crea un formulario para empezar a capturar leads.</div>
+          <div className="flex h-full items-center justify-center">
+            <EmptyState icon={FileText} title="Elegí un formulario" description="Seleccioná uno de la lista para ver sus campos y sus envíos." />
+          </div>
         )}
       </main>
     </section>

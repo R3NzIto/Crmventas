@@ -1,12 +1,13 @@
 "use client";
 
-import { Plus, RefreshCw, Trash2, Workflow as WorkflowIcon } from "lucide-react";
+import { Plus, RefreshCw, Trash2, Workflow, Workflow as WorkflowIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SkeletonList } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
 
 type TriggerType = "contact_created" | "tag_added" | "stage_changed" | "form_submitted" | "message_received" | "lead_qualified";
 type ActionType = "send_email" | "add_tag" | "move_pipeline_stage" | "wait_delay" | "create_task" | "send_message";
@@ -558,7 +559,7 @@ export function WorkflowsPage() {
           {loading ? (
             <SkeletonList items={3} />
           ) : workflows.length === 0 ? (
-            <p className="p-4 text-body-sm text-secondary">Todavía no hay automatizaciones.</p>
+            <EmptyState icon={Workflow} title="Sin automatizaciones" description="Creá una para que el seguimiento de leads corra solo." compact />
           ) : (
             workflows.map((workflow) => (
               <button
@@ -628,7 +629,7 @@ export function WorkflowsPage() {
                 <h3 className="font-semibold">Ejecuciones recientes</h3>
               </div>
               {selectedWorkflow.executions.length === 0 ? (
-                <p className="p-4 text-sm text-muted-foreground">Todavía no hay ejecuciones.</p>
+                <EmptyState icon={Workflow} title="Sin ejecuciones" description="Cuando se dispare el trigger vas a ver acá cada paso." compact />
               ) : (
                 <div className="divide-y">
                   {selectedWorkflow.executions.map((execution) => (
@@ -671,7 +672,9 @@ export function WorkflowsPage() {
             </div>
           </div>
         ) : (
-          <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Creá una automatización para empezar.</div>
+          <div className="flex h-full items-center justify-center">
+            <EmptyState icon={Workflow} title="Elegí una automatización" description="Seleccioná una de la lista para ver su trigger, sus pasos y su historial." />
+          </div>
         )}
       </main>
     </section>

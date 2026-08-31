@@ -1,12 +1,13 @@
 "use client";
 
-import { Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Plus, RefreshCw, Trash2, Users } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SkeletonRows } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
 
 interface AgencyUser {
   id: string;
@@ -155,8 +156,13 @@ export default function AgencyUsersRoute() {
               <SkeletonRows rows={4} columns={4} />
             ) : users.length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">
-                  No se encontraron usuarios.
+                <td colSpan={4}>
+                  <EmptyState
+                    icon={Users}
+                    title="Todavía no hay usuarios"
+                    description="Sumá a tu equipo para repartir conversaciones y oportunidades."
+                    compact
+                  />
                 </td>
               </tr>
             ) : (

@@ -359,7 +359,6 @@ export function PipelineBoard() {
     <section className="flex h-[calc(100vh-64px)] flex-col overflow-hidden">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-outline-variant bg-surface-container-lowest px-container-padding py-stack-md">
         <div>
-          <p className="text-label-sm uppercase text-primary">Pipeline de ventas</p>
           <h1 className="text-display-md text-on-background">Pipelines</h1>
           <p className="text-body-sm text-secondary">Mueve oportunidades por etapas comerciales de la agencia.</p>
         </div>

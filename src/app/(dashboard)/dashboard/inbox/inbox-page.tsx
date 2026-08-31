@@ -1,12 +1,13 @@
 "use client";
 
-import { ArrowLeft, CircleDollarSign, Flame, Kanban, Mail, MessageCircle, Moon, Phone, Send, Sparkles } from "lucide-react";
+import { ArrowLeft, CircleDollarSign, Flame, Inbox, Kanban, Mail, MessageCircle, Moon, Phone, Send, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { SkeletonList } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
 
 type Channel = "email" | "sms" | "whatsapp";
 type Status = "OPEN" | "CLOSED" | "SNOOZED";
@@ -283,7 +284,12 @@ export function InboxPage() {
           {error ? <p className="p-4 text-body-sm text-destructive">{error}</p> : null}
           {listLoading ? <SkeletonList items={5} /> : null}
           {!listLoading && !error && conversations.length === 0 ? (
-            <p className="p-4 text-body-sm text-secondary">No se encontraron conversaciones.</p>
+            <EmptyState
+              icon={Inbox}
+              title="Sin conversaciones"
+              description="Cuando entre un mensaje por email, SMS o WhatsApp va a aparecer acá."
+              compact
+            />
           ) : null}
           {!listLoading && !error ? conversations.map((conversation) => {
             const lastMessage = conversation.messages[0];
