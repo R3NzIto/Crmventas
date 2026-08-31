@@ -251,7 +251,12 @@ export function InboxPage() {
           <h1 className="text-headline-sm text-on-surface">Mensajes</h1>
           <p className="text-body-sm text-secondary">Email, SMS y WhatsApp en una sola bandeja.</p>
           </div>
-          <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar en inbox" />
+          <Input
+            data-testid="inbox-search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Buscar en inbox"
+          />
           <div className="flex gap-1 overflow-x-auto rounded bg-surface-container p-1">
             {(["all", "email", "sms", "whatsapp"] as const).map((item) => (
               <button
@@ -333,13 +338,19 @@ export function InboxPage() {
                   <ArrowLeft className="h-4 w-4" />
                 </Button>
                 <div>
-                  <h2 className="text-headline-sm text-on-surface">{contactName(selected.contact)}</h2>
+                  <h2 data-testid="inbox-contact-name" className="text-headline-sm text-on-surface">
+                    {contactName(selected.contact)}
+                  </h2>
                   <div className="mt-1 flex flex-wrap items-center gap-2">
                     <span className="text-body-sm text-secondary">{channelLabels[selected.channel]}</span>
-                    <span className={cn("rounded px-2 py-0.5 text-xs", statusClass(selected.status))}>{statusLabel(selected.status)}</span>
+                    <span data-testid="inbox-status-badge" className={cn("rounded px-2 py-0.5 text-xs", statusClass(selected.status))}>
+                      {statusLabel(selected.status)}
+                    </span>
                     {selected.unreadCount > 0 ? <span className="rounded bg-primary px-2 py-0.5 text-xs text-primary-foreground">Sin leer</span> : null}
                     {selected.contact.tags.includes("hot-lead") ? (
-                      <span className="rounded bg-red-100 px-2 py-0.5 text-xs text-red-700">Hot lead</span>
+                      <span data-testid="inbox-hot-lead-badge" className="rounded bg-red-100 px-2 py-0.5 text-xs text-red-700">
+                        Hot lead
+                      </span>
                     ) : null}
                   </div>
                 </div>
@@ -348,11 +359,16 @@ export function InboxPage() {
                 <Button variant="outline" onClick={() => void patchConversation("mark_as_read")} disabled={actionLoading}>
                   Marcar leída
                 </Button>
-                <Button variant="outline" onClick={() => void patchConversation("snooze")} disabled={actionLoading}>
+                <Button data-testid="inbox-snooze" variant="outline" onClick={() => void patchConversation("snooze")} disabled={actionLoading}>
                   <Moon className="h-4 w-4" />
                   Posponer
                 </Button>
-                <Button variant="outline" onClick={() => void patchConversation(selected.status === "OPEN" ? "close" : "reopen")} disabled={actionLoading}>
+                <Button
+                  data-testid="inbox-toggle-status"
+                  variant="outline"
+                  onClick={() => void patchConversation(selected.status === "OPEN" ? "close" : "reopen")}
+                  disabled={actionLoading}
+                >
                   {selected.status === "OPEN" ? "Cerrar" : "Reabrir"}
                 </Button>
               </div>
@@ -374,7 +390,9 @@ export function InboxPage() {
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <CircleDollarSign className="h-4 w-4 text-secondary" />
-                  <p className="text-body-sm font-semibold text-on-surface">{selectedDeal ? selectedDeal.title : "Sin oportunidad abierta"}</p>
+                  <p data-testid="inbox-deal-title" className="text-body-sm font-semibold text-on-surface">
+                    {selectedDeal ? selectedDeal.title : "Sin oportunidad abierta"}
+                  </p>
                   {selectedDeal ? <span className="rounded bg-surface-container px-2 py-0.5 text-label-sm text-secondary">{selectedDeal.stage.name}</span> : null}
                 </div>
                 <p className="text-body-sm text-secondary">
@@ -392,12 +410,12 @@ export function InboxPage() {
                     </Link>
                   </Button>
                 ) : (
-                  <Button variant="outline" onClick={() => void patchConversation("create_deal")} disabled={actionLoading}>
+                  <Button data-testid="inbox-create-deal" variant="outline" onClick={() => void patchConversation("create_deal")} disabled={actionLoading}>
                     <CircleDollarSign className="h-4 w-4" />
                     Crear deal
                   </Button>
                 )}
-                <Button variant="outline" onClick={() => void patchConversation("mark_hot_lead")} disabled={actionLoading}>
+                <Button data-testid="inbox-mark-hot-lead" variant="outline" onClick={() => void patchConversation("mark_hot_lead")} disabled={actionLoading}>
                   <Flame className="h-4 w-4" />
                   Hot lead
                 </Button>

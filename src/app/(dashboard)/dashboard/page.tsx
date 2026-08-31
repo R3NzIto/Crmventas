@@ -58,7 +58,9 @@ export default async function DashboardRoute() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-label-sm uppercase text-primary">Visión general</p>
-          <h1 className="text-display-lg text-on-background">Resumen comercial</h1>
+          <h1 data-testid="dashboard-title" className="text-display-lg text-on-background">
+            Resumen comercial
+          </h1>
           <p className="text-body-md text-secondary">Actividad de ventas, leads e inbox del workspace.</p>
         </div>
         <Link
@@ -87,7 +89,9 @@ export default async function DashboardRoute() {
         <section className="rounded-lg border border-outline-variant bg-surface-container-lowest shadow-sm">
           <div className="flex items-center justify-between border-b border-outline-variant bg-surface-bright p-4">
             <div>
-              <h2 className="text-label-md uppercase text-secondary">Pipeline activo</h2>
+              <h2 data-testid="dashboard-pipeline-section" className="text-label-md uppercase text-secondary">
+                Pipeline activo
+              </h2>
               <p className="text-body-sm text-secondary">Deals abiertos por etapa.</p>
             </div>
             <Link href="/dashboard/pipelines" className="text-label-md font-semibold text-primary hover:underline">
@@ -140,7 +144,7 @@ export default async function DashboardRoute() {
         <section className="rounded-lg border border-outline-variant bg-surface-container-lowest shadow-sm">
           <div className="flex items-center justify-between border-b border-outline-variant bg-surface-bright p-4">
             <div>
-              <h2 className="flex items-center gap-2 text-label-md uppercase text-secondary">
+              <h2 data-testid="dashboard-leads-section" className="flex items-center gap-2 text-label-md uppercase text-secondary">
                 <Sparkles className="h-4 w-4" />
                 Leads IA prioritarios
               </h2>
@@ -172,7 +176,7 @@ export default async function DashboardRoute() {
         <section className="rounded-lg border border-outline-variant bg-surface-container-lowest shadow-sm">
           <div className="flex items-center justify-between border-b border-outline-variant bg-surface-bright p-4">
             <div>
-              <h2 className="flex items-center gap-2 text-label-md uppercase text-secondary">
+              <h2 data-testid="dashboard-inbox-section" className="flex items-center gap-2 text-label-md uppercase text-secondary">
                 <Inbox className="h-4 w-4" />
                 Inbox reciente
               </h2>

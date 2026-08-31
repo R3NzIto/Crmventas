@@ -22,9 +22,9 @@ test("public form creates a contact, submission, workflow run and pipeline deal"
   await page.fill("#phone", `+1 555 ${stamp.slice(-4)}`);
   await page.selectOption("#package", "Crecimiento");
   await page.fill("#message", "Consulta E2E desde formulario");
-  await page.getByRole("button", { name: "Enviar formulario" }).click();
+  await page.getByTestId("public-form-submit").click();
 
-  await expect(page.getByText("Formulario enviado")).toBeVisible();
+  await expect(page.getByTestId("public-form-success")).toBeVisible();
 
   const contact = await prisma.contact.findFirst({
     where: { agencyId, email },

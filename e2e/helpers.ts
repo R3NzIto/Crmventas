@@ -7,7 +7,7 @@ export async function login(page: Page): Promise<void> {
   await page.goto("/login");
   await page.fill("#email", "demo@crmventas.local");
   await page.fill("#password", "Demo1234!");
-  await page.getByRole("button", { name: "Ingresar" }).click();
+  await page.getByTestId("login-submit").click();
   await page.waitForURL("**/dashboard");
 }
 

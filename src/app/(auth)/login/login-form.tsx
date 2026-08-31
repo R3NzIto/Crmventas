@@ -52,7 +52,7 @@ export function LoginForm() {
         <Input id="password" name="password" type="password" autoComplete="current-password" defaultValue="Demo1234!" />
       </div>
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
-      <Button type="submit" className="w-full" disabled={loading}>
+      <Button data-testid="login-submit" type="submit" className="w-full" disabled={loading}>
         {loading ? "Ingresando..." : "Ingresar"}
       </Button>
       <p className="text-center text-sm text-muted-foreground">

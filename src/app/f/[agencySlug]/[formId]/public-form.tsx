@@ -76,7 +76,9 @@ export function PublicForm({ agencyName, agencySlug, formId, formName, fields, p
       <section className="mx-auto flex min-h-[70vh] max-w-xl items-center justify-center">
         <div className="w-full rounded-lg border bg-background p-8 text-center shadow-sm">
           <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" />
-          <h1 className="mt-4 text-2xl font-semibold">Formulario enviado</h1>
+          <h1 data-testid="public-form-success" className="mt-4 text-2xl font-semibold">
+            Formulario enviado
+          </h1>
           <p className="mt-2 text-sm text-muted-foreground">Gracias. El equipo de {agencyName} recibio tu consulta.</p>
           <Button className="mt-6" onClick={() => setStatus("idle")}>
             Enviar otra respuesta
@@ -137,7 +139,12 @@ export function PublicForm({ agencyName, agencySlug, formId, formName, fields, p
 
         {error ? <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
 
-        <Button type="submit" disabled={status === "sending"} style={primaryColor ? { backgroundColor: primaryColor } : undefined}>
+        <Button
+          data-testid="public-form-submit"
+          type="submit"
+          disabled={status === "sending"}
+          style={primaryColor ? { backgroundColor: primaryColor } : undefined}
+        >
           <Send className="h-4 w-4" />
           {status === "sending" ? "Enviando..." : "Enviar formulario"}
         </Button>

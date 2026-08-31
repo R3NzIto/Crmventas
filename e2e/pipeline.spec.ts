@@ -20,26 +20,29 @@ test("pipeline creates, edits and deletes a manual deal", async ({ page }) => {
   await login(page);
   await page.goto("/dashboard/pipelines");
 
-  await page.getByRole("button", { name: "Oportunidad", exact: true }).click();
+  await page.getByTestId("pipeline-new-deal").click();
   await page.fill("#dealTitle", title);
   await page.fill("#dealValue", "777");
   await page.selectOption("#dealContact", { label: `E2EPipeline ${stamp}` });
-  await page.getByRole("button", { name: "Crear", exact: true }).click();
+  await page.getByTestId("pipeline-deal-submit").click();
 
-  await expect(page.getByText(title)).toBeVisible();
-  await expect(page.getByRole("button", { name: `Editar oportunidad ${title}` })).toBeVisible();
+  // Se ubica la tarjeta por su titulo (que es dato del test) y desde ahi se
+  // baja a sus controles. Asi el test no depende de como este maquetada.
+  const card = page.getByTestId("deal-card").filter({ hasText: title });
+  await expect(card).toBeVisible();
 
-  await page.getByRole("button", { name: `Editar oportunidad ${title}` }).click();
+  await card.getByTestId("deal-edit").click();
   await page.fill("#editDealTitle", updatedTitle);
   await page.fill("#editDealValue", "999");
   await page.selectOption("#editDealStatus", "won");
-  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await page.getByTestId("pipeline-deal-save").click();
 
-  await expect(page.getByText(updatedTitle)).toBeVisible();
-  await expect(page.getByText("Ganado")).toBeVisible();
+  const updatedCard = page.getByTestId("deal-card").filter({ hasText: updatedTitle });
+  await expect(updatedCard).toBeVisible();
+  await expect(updatedCard.getByTestId("deal-status")).toHaveText("Ganado");
 
-  await page.getByRole("button", { name: `Editar oportunidad ${updatedTitle}` }).click();
-  await page.getByRole("button", { name: "Eliminar" }).click();
+  await updatedCard.getByTestId("deal-edit").click();
+  await page.getByTestId("pipeline-deal-delete").click();
 
   await expectNoVisibleText(page, updatedTitle);
 });

@@ -98,14 +98,23 @@ function Deal({ deal, onEdit }: { deal: PipelineDeal; onEdit: (deal: PipelineDea
   const origin = dealOrigin(deal);
 
   return (
-    <div ref={setNodeRef} style={style} className="group relative rounded border border-outline-variant bg-surface-container-lowest p-3 shadow-sm transition-colors hover:bg-surface-container-low">
+    <div
+      ref={setNodeRef}
+      style={style}
+      data-testid="deal-card"
+      className="group relative rounded border border-outline-variant bg-surface-container-lowest p-3 shadow-sm transition-colors hover:bg-surface-container-low"
+    >
       <div className="absolute bottom-0 left-0 top-0 w-1 rounded-l bg-surface-container-highest transition-colors group-hover:bg-primary" />
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 pl-2">
-          <p className="line-clamp-2 text-body-sm font-semibold text-on-surface">{deal.title}</p>
+          <p data-testid="deal-title" className="line-clamp-2 text-body-sm font-semibold text-on-surface">
+            {deal.title}
+          </p>
           <div className="mt-2 flex flex-wrap gap-1">
             <span className={cn("rounded px-1.5 py-0.5 text-label-sm", originClass(origin))}>{origin}</span>
-            <span className="rounded bg-surface-container px-1.5 py-0.5 text-label-sm text-secondary">{statusLabel(deal.status)}</span>
+            <span data-testid="deal-status" className="rounded bg-surface-container px-1.5 py-0.5 text-label-sm text-secondary">
+              {statusLabel(deal.status)}
+            </span>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -113,6 +122,7 @@ function Deal({ deal, onEdit }: { deal: PipelineDeal; onEdit: (deal: PipelineDea
             type="button"
             className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
             onClick={() => onEdit(deal)}
+            data-testid="deal-edit"
             aria-label={`Editar oportunidad ${deal.title}`}
           >
             <Edit3 className="h-4 w-4" />
@@ -393,7 +403,7 @@ export function PipelineBoard() {
           </Dialog>
           <Dialog open={dealDialogOpen} onOpenChange={setDealDialogOpen}>
             <DialogTrigger asChild>
-              <Button disabled={!selectedPipeline || contacts.length === 0}>
+              <Button data-testid="pipeline-new-deal" disabled={!selectedPipeline || contacts.length === 0}>
                 <Plus className="h-4 w-4" />
                 Oportunidad
               </Button>
@@ -434,7 +444,7 @@ export function PipelineBoard() {
                     ))}
                   </select>
                 </div>
-                <Button type="submit" disabled={saving}>
+                <Button data-testid="pipeline-deal-submit" type="submit" disabled={saving}>
                   {saving ? "Guardando..." : "Crear"}
                 </Button>
               </form>
@@ -472,11 +482,11 @@ export function PipelineBoard() {
                     </select>
                   </div>
                   <div className="flex items-center justify-between gap-3 pt-2">
-                    <Button type="button" variant="outline" onClick={() => void deleteDeal()} disabled={saving}>
+                    <Button data-testid="pipeline-deal-delete" type="button" variant="outline" onClick={() => void deleteDeal()} disabled={saving}>
                       <Trash2 className="h-4 w-4" />
                       Eliminar
                     </Button>
-                    <Button type="submit" disabled={saving}>
+                    <Button data-testid="pipeline-deal-save" type="submit" disabled={saving}>
                       {saving ? "Guardando..." : "Guardar cambios"}
                     </Button>
                   </div>
