@@ -72,6 +72,34 @@ function buildConversationWhere(agencyId: string, filters: InboxConversationFilt
   };
 }
 
+function jsonObject(value: Prisma.JsonValue | null | undefined): Prisma.JsonObject {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return {};
+  }
+  return { ...value };
+}
+
+/**
+ * Conserva lo ya guardado para las claves que el input no trae.
+ * El formulario de canales manda los secretos vacios salvo que se reescriban, asi que
+ * reemplazar el JSON entero borraba las credenciales del canal en cada guardado.
+ */
+function mergeChannelConfig(
+  current: Prisma.JsonValue | null | undefined,
+  next: Record<string, string | undefined> | undefined
+): Prisma.InputJsonValue | undefined {
+  if (!next) {
+    return undefined;
+  }
+  const merged = jsonObject(current);
+  for (const [key, value] of Object.entries(next)) {
+    if (value !== undefined) {
+      merged[key] = value;
+    }
+  }
+  return merged as Prisma.InputJsonValue;
+}
+
 const contactInclude = {
   deals: {
     where: { status: "open" },
@@ -148,38 +176,44 @@ export function createInboxService(providers: InboxProviderPort = defaultProvide
         throw new InboxConversationNotFoundError();
       }
 
-      if (conversation.channel === "email") {
-        if (!conversation.contact.email) {
-          throw new Error("El contacto no tiene email");
-        }
-        await providers.sendEmail(conversation.contact.email, "Nuevo mensaje", content, agencyId);
-      }
-      if (conversation.channel === "sms") {
-        if (!conversation.contact.phone) {
-          throw new Error("El contacto no tiene telefono");
-        }
-        await providers.sendSMS(conversation.contact.phone, content, agencyId);
-      }
-      if (conversation.channel === "whatsapp") {
-        if (!conversation.contact.phone) {
-          throw new Error("El contacto no tiene telefono");
-        }
-        await providers.sendWhatsApp(conversation.contact.phone, content, agencyId);
+      const destination = conversation.channel === "email" ? conversation.contact.email : conversation.contact.phone;
+      if (!destination) {
+        throw new Error(conversation.channel === "email" ? "El contacto no tiene email" : "El contacto no tiene telefono");
       }
 
-      const message = await prisma.message.create({
+      // Se registra antes de enviar: si el proveedor aceptaba el mensaje y despues fallaba
+      // la escritura, quedaba enviado y sin ningun rastro en la conversacion.
+      const pending = await prisma.message.create({
         data: {
           conversationId,
           direction: "outbound",
           content,
-          status: "sent",
-          sentAt: new Date(),
+          status: "pending",
           metadata: { userId }
         }
       });
+
+      try {
+        if (conversation.channel === "email") {
+          await providers.sendEmail(destination, "Nuevo mensaje", content, agencyId);
+        } else if (conversation.channel === "sms") {
+          await providers.sendSMS(destination, content, agencyId);
+        } else {
+          await providers.sendWhatsApp(destination, content, agencyId);
+        }
+      } catch (error) {
+        await prisma.message.update({ where: { id: pending.id }, data: { status: "failed" } });
+        throw error;
+      }
+
+      const sentAt = new Date();
+      const message = await prisma.message.update({
+        where: { id: pending.id },
+        data: { status: "sent", sentAt }
+      });
       await prisma.conversation.update({
         where: { id: conversationId },
-        data: { lastMessageAt: message.sentAt, status: "OPEN" }
+        data: { lastMessageAt: sentAt, status: "OPEN" }
       });
       return message;
     },
@@ -288,41 +322,49 @@ export function createInboxService(providers: InboxProviderPort = defaultProvide
       content: string;
       metadata?: Prisma.InputJsonValue;
     }): Promise<Message> {
-      let contact = await prisma.contact.findFirst({
-        where:
-          input.channel === "email"
-            ? { agencyId: input.agencyId, email: input.from }
-            : { agencyId: input.agencyId, phone: input.from }
-      });
-      if (!contact) {
-        contact = await prisma.contact.create({
-          data: {
-          agencyId: input.agencyId,
-          firstName: input.from,
-          lastName: "",
-          email: input.channel === "email" ? input.from : undefined,
-          phone: input.channel !== "email" ? input.from : undefined,
-          tags: [],
-          customFields: {},
-          source: `${input.channel}_inbound`
-          }
-        });
-      }
+      const isEmail = input.channel === "email";
+      const contactCreate = {
+        agencyId: input.agencyId,
+        firstName: input.from,
+        lastName: "",
+        email: isEmail ? input.from : undefined,
+        phone: isEmail ? undefined : input.from,
+        tags: [],
+        customFields: {},
+        source: `${input.channel}_inbound`
+      };
 
-      let conversation = await prisma.conversation.findFirst({
-        where: { agencyId: input.agencyId, contactId: contact.id, channel: input.channel }
-      });
-      if (!conversation) {
-        conversation = await prisma.conversation.create({
-          data: {
+      // upsert en vez de find-then-create: con dos workers en paralelo, la version anterior
+      // creaba contactos y conversaciones duplicados para el mismo remitente.
+      const contact = isEmail
+        ? await prisma.contact.upsert({
+            where: { agencyId_email: { agencyId: input.agencyId, email: input.from } },
+            update: {},
+            create: contactCreate
+          })
+        : await prisma.contact.upsert({
+            where: { agencyId_phone: { agencyId: input.agencyId, phone: input.from } },
+            update: {},
+            create: contactCreate
+          });
+
+      const conversation = await prisma.conversation.upsert({
+        where: {
+          agencyId_contactId_channel: {
             agencyId: input.agencyId,
             contactId: contact.id,
-            channel: input.channel,
-            status: "OPEN",
-            unreadCount: 0
+            channel: input.channel
           }
-        });
-      }
+        },
+        update: {},
+        create: {
+          agencyId: input.agencyId,
+          contactId: contact.id,
+          channel: input.channel,
+          status: "OPEN",
+          unreadCount: 0
+        }
+      });
 
       const message = await prisma.message.create({
         data: {
@@ -354,27 +396,35 @@ export function createInboxService(providers: InboxProviderPort = defaultProvide
     },
 
     async saveChannelConfig(agencyId: string, input: InboxChannelConfigInput) {
+      const existing = await prisma.agencyChannelConfig.findUnique({
+        where: { agencyId },
+        select: { emailConfig: true, smsConfig: true, whatsappConfig: true }
+      });
+
       const data = {
-        emailConfig: input.email
-          ? {
-              sendgridApiKey: input.email.sendgridApiKey ? encryptSecret(input.email.sendgridApiKey) : undefined,
-              inboundDomain: input.email.inboundDomain
-            }
-          : undefined,
-        smsConfig: input.sms
-          ? {
-              accountSid: input.sms.accountSid ? encryptSecret(input.sms.accountSid) : undefined,
-              authToken: input.sms.authToken ? encryptSecret(input.sms.authToken) : undefined,
-              phoneNumber: input.sms.phoneNumber
-            }
-          : undefined,
-        whatsappConfig: input.whatsapp
-          ? {
-              accountSid: input.whatsapp.accountSid ? encryptSecret(input.whatsapp.accountSid) : undefined,
-              authToken: input.whatsapp.authToken ? encryptSecret(input.whatsapp.authToken) : undefined,
-              phoneNumber: input.whatsapp.phoneNumber
-            }
-          : undefined
+        emailConfig: mergeChannelConfig(
+          existing?.emailConfig,
+          input.email && {
+            sendgridApiKey: input.email.sendgridApiKey ? encryptSecret(input.email.sendgridApiKey) : undefined,
+            inboundDomain: input.email.inboundDomain
+          }
+        ),
+        smsConfig: mergeChannelConfig(
+          existing?.smsConfig,
+          input.sms && {
+            accountSid: input.sms.accountSid ? encryptSecret(input.sms.accountSid) : undefined,
+            authToken: input.sms.authToken ? encryptSecret(input.sms.authToken) : undefined,
+            phoneNumber: input.sms.phoneNumber
+          }
+        ),
+        whatsappConfig: mergeChannelConfig(
+          existing?.whatsappConfig,
+          input.whatsapp && {
+            accountSid: input.whatsapp.accountSid ? encryptSecret(input.whatsapp.accountSid) : undefined,
+            authToken: input.whatsapp.authToken ? encryptSecret(input.whatsapp.authToken) : undefined,
+            phoneNumber: input.whatsapp.phoneNumber
+          }
+        )
       };
       return prisma.agencyChannelConfig.upsert({
         where: { agencyId },

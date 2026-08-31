@@ -106,7 +106,11 @@ model Contact {
   formSubmissions FormSubmission[]
 
   @@index([agencyId])
-  @@index([agencyId, email])
+  // Permiten upsert atomico al recibir mensajes entrantes: con find-then-create,
+  // dos workers en paralelo crean el mismo contacto dos veces.
+  // email y phone son nullable y en Postgres los NULL no colisionan entre si.
+  @@unique([agencyId, email])
+  @@unique([agencyId, phone])
 }
 
 model Pipeline {
@@ -165,6 +169,8 @@ model Conversation {
   @@index([agencyId])
   @@index([contactId])
   @@index([assignedToId])
+  // Una sola conversacion por contacto y canal, para poder hacer upsert atomico.
+  @@unique([agencyId, contactId, channel])
 }
 
 model Message {

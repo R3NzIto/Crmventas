@@ -13,8 +13,8 @@ export const agencyProfileSchema = z.object({
     .trim()
     .regex(/^#[0-9a-f]{6}$/i)
     .optional()
-    .or(z.literal("")),
-  plan: z.string().trim().min(1).optional()
+    .or(z.literal(""))
+  // plan NO se acepta desde el cliente: es un dato de facturacion y seria auto-escalable.
 });
 
 export const createAgencyUserSchema = z.object({

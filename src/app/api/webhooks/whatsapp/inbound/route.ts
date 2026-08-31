@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ApiError, apiErrorResponse } from "@/lib/api";
-import { inboundWebhookService } from "@/services/inbound-webhook.service";
+import { UnauthorizedInboundWebhookError, inboundWebhookService } from "@/services/inbound-webhook.service";
 
 export async function POST(request: NextRequest) {
   try {
@@ -11,6 +11,10 @@ export async function POST(request: NextRequest) {
     );
     return NextResponse.json(result);
   } catch (error) {
+    if (error instanceof UnauthorizedInboundWebhookError) {
+      console.error("Twilio WhatsApp inbound webhook rejected", error.message);
+      return apiErrorResponse(new ApiError("Forbidden", 403));
+    }
     console.error("Twilio WhatsApp inbound webhook enqueue failed", error);
     return apiErrorResponse(new ApiError("Invalid inbound WhatsApp payload", 400));
   }
