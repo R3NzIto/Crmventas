@@ -43,6 +43,8 @@ export async function cleanupE2eData(): Promise<void> {
 
   await prisma.leadQualification.deleteMany({ where: { contactId: { in: contactIds } } });
   await prisma.formSubmission.deleteMany({ where: { contactId: { in: contactIds } } });
+  await prisma.note.deleteMany({ where: { contactId: { in: contactIds } } });
+  await prisma.task.deleteMany({ where: { contactId: { in: contactIds } } });
   await prisma.deal.deleteMany({ where: { contactId: { in: contactIds } } });
   if (conversationIds.length > 0) {
     await prisma.message.deleteMany({ where: { conversationId: { in: conversationIds } } });

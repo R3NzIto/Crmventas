@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     workflowExecution: { findUnique: vi.fn() },
-    contact: { findFirst: vi.fn() }
+    contact: { findFirst: vi.fn() },
+    task: { create: vi.fn() }
   }
 }));
 
@@ -182,13 +183,26 @@ describe("workflow execution worker", () => {
     expect(lastLog()[0]).toMatchObject({ step: "send_email", status: "skipped" });
   });
 
-  it("does not report create_task as completed because it is not implemented", async () => {
+  it("creates a real task for a create_task step", async () => {
     vi.mocked(prisma.workflowExecution.findUnique).mockResolvedValue(
       executionWithSteps([{ type: "create_task", title: "Llamar al lead" }])
     );
+    vi.mocked(prisma.task.create).mockResolvedValue({ id: "task-1" } as never);
 
     await processWorkflowExecution(job);
 
-    expect(lastLog()[0]).toMatchObject({ step: "create_task", status: "skipped", detail: "Accion no implementada" });
+    expect(prisma.task.create).toHaveBeenCalledWith({
+      data: { agencyId: "agency-1", contactId: "contact-1", title: "Llamar al lead", description: undefined }
+    });
+    expect(lastLog()[0]).toMatchObject({ step: "create_task", status: "completed" });
+  });
+
+  it("skips a create_task step that has no title", async () => {
+    vi.mocked(prisma.workflowExecution.findUnique).mockResolvedValue(executionWithSteps([{ type: "create_task" }]));
+
+    await processWorkflowExecution(job);
+
+    expect(prisma.task.create).not.toHaveBeenCalled();
+    expect(lastLog()[0]).toMatchObject({ step: "create_task", status: "skipped" });
   });
 });

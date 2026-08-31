@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Edit, Plus, RefreshCw, Search, Trash2, Users } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -293,8 +294,14 @@ export function ContactsPage() {
                         <div className="flex h-8 w-8 items-center justify-center rounded-full border border-outline-variant bg-surface-container text-label-md font-semibold text-primary">
                           {initials(contact)}
                         </div>
-                        <div>
-                          <p className="text-body-sm font-semibold text-on-surface">{contactName(contact)}</p>
+                        <div className="min-w-0">
+                          <Link
+                            href={`/dashboard/contacts/${contact.id}`}
+                            data-testid="contact-link"
+                            className="block truncate text-body-sm font-semibold text-on-surface underline-offset-4 hover:text-primary hover:underline"
+                          >
+                            {contactName(contact)}
+                          </Link>
                           <p className="text-label-sm text-secondary">{contact.id.slice(0, 8)}</p>
                         </div>
                       </div>

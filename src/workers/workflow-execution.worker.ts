@@ -169,17 +169,27 @@ export async function processWorkflowExecution(data: WorkflowExecutionJob): Prom
         await sendEmail(contact.email, rawStep.subject ?? "Mensaje de tu agencia", body, data.agencyId);
       }
       if (rawStep.type === "create_task") {
-        // No existe modelo Task en el schema: registrarlo como completado mentia en el historial.
-        log.push({
-          index,
-          step: rawStep.type,
-          status: "skipped",
-          at: new Date().toISOString(),
-          label: describeStep(rawStep),
-          detail: "Accion no implementada"
+        const title = rawStep.title ?? rawStep.subject;
+        if (!title) {
+          log.push({
+            index,
+            step: rawStep.type,
+            status: "skipped",
+            at: new Date().toISOString(),
+            label: describeStep(rawStep),
+            detail: "El paso no tiene titulo de tarea"
+          });
+          await workflowRepository.updateExecution(execution.id, "running", log);
+          continue;
+        }
+        await prisma.task.create({
+          data: {
+            agencyId: data.agencyId,
+            contactId: data.contactId,
+            title,
+            description: rawStep.body ?? rawStep.message
+          }
         });
-        await workflowRepository.updateExecution(execution.id, "running", log);
-        continue;
       }
 
       log.push({
