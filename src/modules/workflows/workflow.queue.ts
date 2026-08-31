@@ -46,7 +46,14 @@ let workflowExecutionQueue: Queue<WorkflowExecutionJob> | null = null;
 
 export function getWorkflowExecutionQueue(): Queue<WorkflowExecutionJob> {
   workflowExecutionQueue ??= new Queue<WorkflowExecutionJob>("workflow-execution", {
-    connection: workflowRedisConnectionOptions()
+    connection: workflowRedisConnectionOptions(),
+    defaultJobOptions: {
+      // Seguro solo porque el worker reanuda desde el progreso persistido: sin eso,
+      // cada reintento reejecutaba los pasos previos y duplicaba envios.
+      // Cubre fallos transitorios de Twilio/SendGrid, que antes mataban el workflow.
+      attempts: 3,
+      backoff: { type: "exponential", delay: 5000 }
+    }
   });
   return workflowExecutionQueue;
 }

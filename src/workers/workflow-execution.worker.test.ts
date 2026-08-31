@@ -30,6 +30,7 @@ vi.mock("@/modules/workflows/workflow.repository", () => ({
 
 import { prisma } from "@/lib/prisma";
 import { sendEmail } from "@/lib/providers/sendgrid";
+import { inboxService } from "@/modules/inbox/inbox.service";
 import { workflowQueuePort } from "@/modules/workflows/workflow.queue";
 import { workflowRepository } from "@/modules/workflows/workflow.repository";
 import { processWorkflowExecution } from "@/workers/workflow-execution.worker";
@@ -100,6 +101,61 @@ describe("workflow execution worker", () => {
     expect(workflowRepository.addTag).toHaveBeenCalledWith("agency-1", "contact-1", "tarde");
     expect(workflowQueuePort.add).not.toHaveBeenCalled();
     expect(lastLog().map((entry) => entry.step)).toEqual(["wait_delay", "add_tag"]);
+  });
+
+  it("does not re-run completed steps when BullMQ redelivers the same job", async () => {
+    // El job reentregado llega con la data original (stepIndex 0), pero los pasos 0 y 1
+    // ya corrieron: repetirlos mandaba el SMS de nuevo a un contacto real.
+    vi.mocked(prisma.workflowExecution.findUnique).mockResolvedValue(
+      executionWithSteps(
+        [
+          { type: "add_tag", tag: "nuevo" },
+          { type: "send_message", conversationId: "conversation-1", message: "Hola" },
+          { type: "add_tag", tag: "ultimo" }
+        ],
+        [
+          { index: 0, step: "add_tag", status: "completed", at: "2026-01-01T00:00:00.000Z", label: "Agregar tag" },
+          { index: 1, step: "send_message", status: "completed", at: "2026-01-01T00:00:01.000Z", label: "Enviar mensaje" },
+          { index: 2, step: "error", status: "failed", at: "2026-01-01T00:00:02.000Z", label: "Error" }
+        ]
+      )
+    );
+
+    await processWorkflowExecution(job);
+
+    expect(inboxService.sendMessage).not.toHaveBeenCalled();
+    expect(workflowRepository.addTag).toHaveBeenCalledTimes(1);
+    expect(workflowRepository.addTag).toHaveBeenCalledWith("agency-1", "contact-1", "ultimo");
+  });
+
+  it("retries the step that failed instead of skipping it", async () => {
+    vi.mocked(prisma.workflowExecution.findUnique).mockResolvedValue(
+      executionWithSteps(
+        [{ type: "add_tag", tag: "nuevo" }, { type: "add_tag", tag: "segundo" }],
+        [
+          { index: 0, step: "add_tag", status: "completed", at: "2026-01-01T00:00:00.000Z", label: "Agregar tag" },
+          { index: 1, step: "error", status: "failed", at: "2026-01-01T00:00:01.000Z", label: "Error" }
+        ]
+      )
+    );
+
+    await processWorkflowExecution(job);
+
+    // Un paso fallido no cuenta como progreso.
+    expect(workflowRepository.addTag).toHaveBeenCalledTimes(1);
+    expect(workflowRepository.addTag).toHaveBeenCalledWith("agency-1", "contact-1", "segundo");
+  });
+
+  it("records the index of the failing step so the retry resumes there", async () => {
+    vi.mocked(prisma.workflowExecution.findUnique).mockResolvedValue(
+      executionWithSteps([{ type: "add_tag", tag: "nuevo" }, { type: "send_message", conversationId: "c1", message: "Hola" }])
+    );
+    vi.mocked(inboxService.sendMessage).mockRejectedValue(new Error("Twilio caido"));
+
+    await expect(processWorkflowExecution(job)).rejects.toThrow("Twilio caido");
+
+    const entries = lastLog();
+    expect(entries[entries.length - 1]).toMatchObject({ index: 1, step: "error", status: "failed" });
   });
 
   it("sends the email of a send_email step", async () => {
