@@ -4,6 +4,7 @@ import type { InboxInboundJob } from "@/modules/inbox/inbox-processing.queue";
 import { findAgencyIdByInboundEmail, findAgencyIdByPhoneNumber } from "@/modules/inbox/inbox-routing";
 import { inboxService } from "@/modules/inbox/inbox.service";
 import { leadAiService } from "@/modules/leads/lead-ai.service";
+import { registerWorkerShutdown } from "@/workers/worker-shutdown";
 
 export async function processInboxInboundJob(job: InboxInboundJob): Promise<void> {
   try {
@@ -59,8 +60,16 @@ export async function processInboxInboundJob(job: InboxInboundJob): Promise<void
   }
 }
 
-export const inboxProcessingWorker = new Worker<InboxInboundJob>(
-  "inbox-processing",
-  async (job) => processInboxInboundJob(job.data),
-  { connection: workflowRedisConnectionOptions() }
-);
+export function startInboxProcessingWorker(): Worker<InboxInboundJob> {
+  const worker = new Worker<InboxInboundJob>("inbox-processing", async (job) => processInboxInboundJob(job.data), {
+    connection: workflowRedisConnectionOptions(),
+    // Sin tope, los jobs terminados quedan en Redis para siempre.
+    removeOnComplete: { count: 1000 },
+    removeOnFail: { count: 5000 }
+  });
+  registerWorkerShutdown(worker);
+  return worker;
+}
+
+// Importar el modulo no debe abrir una conexion a Redis: los tests importan processInboxInboundJob.
+export const inboxProcessingWorker = process.env.NODE_ENV === "test" ? null : startInboxProcessingWorker();

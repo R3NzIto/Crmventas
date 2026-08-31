@@ -5,6 +5,9 @@ import { leadQualificationResultSchema, type LeadFilters, type LeadQualification
 import { workflowEngine } from "@/modules/workflows/workflow.engine";
 import { ensureOpenDealForLead } from "@/services/lead-deal.service";
 
+/** Tope de caracteres enviados al modelo por mensaje. */
+const MAX_CLASSIFIED_CHARS = 4000;
+
 const leadResponseJsonSchema = {
   name: "lead_qualification",
   schema: {
@@ -65,7 +68,10 @@ function extractOutputText(response: { output_text?: string; output?: unknown })
 
 export function createLeadAiService() {
   return {
-    async classifyText(content: string): Promise<LeadQualificationResult> {
+    async classifyText(rawContent: string): Promise<LeadQualificationResult> {
+      // Un mensaje entrante lo escribe un tercero: sin recorte, el costo por request no tiene techo.
+      const content = rawContent.slice(0, MAX_CLASSIFIED_CHARS);
+
       if (!process.env.OPENAI_API_KEY) {
         return heuristicQualification(content);
       }
