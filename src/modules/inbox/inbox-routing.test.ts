@@ -7,7 +7,8 @@ vi.mock("@/lib/prisma", () => ({
       findFirst: vi.fn()
     },
     agency: {
-      findFirst: vi.fn()
+      findFirst: vi.fn(),
+      findMany: vi.fn()
     }
   }
 }));
@@ -25,7 +26,7 @@ function channelConfigResult(agencyId: string): Awaited<ReturnType<typeof prisma
   };
 }
 
-function agencyResult(id: string): Awaited<ReturnType<typeof prisma.agency.findFirst>> {
+function agencyResult(id: string): NonNullable<Awaited<ReturnType<typeof prisma.agency.findFirst>>> {
   return {
     id,
     name: "Demo Agency",
@@ -42,6 +43,7 @@ describe("inbox routing", () => {
     vi.clearAllMocks();
     delete process.env.TWILIO_PHONE_NUMBER;
     delete process.env.TWILIO_WHATSAPP_NUMBER;
+    delete process.env.SENDGRID_INBOUND_DOMAIN;
   });
 
   it("finds an agency by inbound email domain config", async () => {
@@ -61,17 +63,49 @@ describe("inbox routing", () => {
     });
   });
 
-  it("falls back from inbound email domain to agency slug", async () => {
+  it("falls back to the agency slug only under the owned inbound domain", async () => {
+    process.env.SENDGRID_INBOUND_DOMAIN = "inbound.crmventas.com";
     vi.mocked(prisma.agencyChannelConfig.findFirst).mockResolvedValue(null);
     vi.mocked(prisma.agency.findFirst).mockResolvedValue(agencyResult("agency-slug"));
 
-    const agencyId = await findAgencyIdByInboundEmail("lead@demo.test");
+    const agencyId = await findAgencyIdByInboundEmail("lead@demo.inbound.crmventas.com");
 
     expect(agencyId).toBe("agency-slug");
     expect(prisma.agency.findFirst).toHaveBeenCalledWith({
       where: { slug: "demo" },
       select: { id: true }
     });
+  });
+
+  it("ignores the agency slug when the domain is not the owned inbound domain", async () => {
+    process.env.SENDGRID_INBOUND_DOMAIN = "inbound.crmventas.com";
+    vi.mocked(prisma.agencyChannelConfig.findFirst).mockResolvedValue(null);
+    vi.mocked(prisma.agency.findFirst).mockResolvedValue(agencyResult("agency-slug"));
+
+    // Dominio controlado por un tercero: no debe resolver a la agencia "demo".
+    const agencyId = await findAgencyIdByInboundEmail("lead@demo.attacker.com");
+
+    expect(agencyId).toBeNull();
+    expect(prisma.agency.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("does not resolve nested subdomains of the owned inbound domain", async () => {
+    process.env.SENDGRID_INBOUND_DOMAIN = "inbound.crmventas.com";
+    vi.mocked(prisma.agencyChannelConfig.findFirst).mockResolvedValue(null);
+
+    const agencyId = await findAgencyIdByInboundEmail("lead@a.demo.inbound.crmventas.com");
+
+    expect(agencyId).toBeNull();
+    expect(prisma.agency.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("ignores the slug fallback when no inbound domain is configured", async () => {
+    vi.mocked(prisma.agencyChannelConfig.findFirst).mockResolvedValue(null);
+
+    const agencyId = await findAgencyIdByInboundEmail("lead@demo.test");
+
+    expect(agencyId).toBeNull();
+    expect(prisma.agency.findFirst).not.toHaveBeenCalled();
   });
 
   it("finds an agency by WhatsApp number without the provider prefix", async () => {
@@ -91,14 +125,24 @@ describe("inbox routing", () => {
     });
   });
 
-  it("uses the configured global SMS fallback only when the number matches", async () => {
+  it("uses the global SMS fallback when the number matches and there is a single agency", async () => {
     process.env.TWILIO_PHONE_NUMBER = "+15550123";
     vi.mocked(prisma.agencyChannelConfig.findFirst).mockResolvedValue(null);
-    vi.mocked(prisma.agency.findFirst).mockResolvedValue(agencyResult("fallback-agency"));
+    vi.mocked(prisma.agency.findMany).mockResolvedValue([agencyResult("fallback-agency")]);
 
     const agencyId = await findAgencyIdByPhoneNumber("+15550123", "sms");
 
     expect(agencyId).toBe("fallback-agency");
-    expect(prisma.agency.findFirst).toHaveBeenCalledWith({ orderBy: { createdAt: "asc" }, select: { id: true } });
+  });
+
+  it("drops the global SMS fallback when more than one agency exists", async () => {
+    process.env.TWILIO_PHONE_NUMBER = "+15550123";
+    vi.mocked(prisma.agencyChannelConfig.findFirst).mockResolvedValue(null);
+    vi.mocked(prisma.agency.findMany).mockResolvedValue([agencyResult("agency-a"), agencyResult("agency-b")]);
+
+    // Enrutar a "la mas antigua" volcaria los mensajes de todos los tenants en uno solo.
+    const agencyId = await findAgencyIdByPhoneNumber("+15550123", "sms");
+
+    expect(agencyId).toBeNull();
   });
 });

@@ -1,6 +1,11 @@
 import type { Agency, User } from "@prisma/client";
-import { describe, expect, it, vi } from "vitest";
-import { createAgencyService, AgencyConflictError, AgencyResourceNotFoundError } from "@/modules/agency/agency.service";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  createAgencyService,
+  AgencyConflictError,
+  AgencyForbiddenError,
+  AgencyResourceNotFoundError
+} from "@/modules/agency/agency.service";
 
 vi.mock("bcryptjs", () => ({
   hash: vi.fn().mockResolvedValue("hashed-password")
@@ -52,17 +57,28 @@ function userFixture(overrides: Partial<User> = {}): User {
 }
 
 describe("agency service", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   it("lists users scoped by agency", async () => {
     vi.mocked(prisma.user.findMany).mockResolvedValue([userFixture()]);
     const service = createAgencyService();
 
-    await service.listUsers("agency-1");
+    await service.listUsers("agency-1", "agency_admin");
 
     expect(prisma.user.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { agencyId: "agency-1" }
       })
     );
+  });
+
+  it("blocks listing users for non-admin roles", async () => {
+    const service = createAgencyService();
+
+    await expect(service.listUsers("agency-1", "agency_user")).rejects.toBeInstanceOf(AgencyForbiddenError);
+    expect(prisma.user.findMany).not.toHaveBeenCalled();
   });
 
   it("blocks agency user creation for non-admin roles", async () => {
@@ -104,13 +120,42 @@ describe("agency service", () => {
     const service = createAgencyService();
 
     await expect(
-      service.updateProfile("agency-1", {
+      service.updateProfile("agency-1", "agency_admin", {
         name: "Demo Agency",
         slug: "taken-slug",
         logo: "",
-        primaryColor: "#2563eb",
-        plan: "pro"
+        primaryColor: "#2563eb"
       })
     ).rejects.toBeInstanceOf(AgencyConflictError);
+  });
+
+  it("blocks profile updates for non-admin roles", async () => {
+    const service = createAgencyService();
+
+    await expect(
+      service.updateProfile("agency-1", "agency_user", {
+        name: "Demo Agency",
+        slug: "demo-agency",
+        logo: "",
+        primaryColor: "#2563eb"
+      })
+    ).rejects.toBeInstanceOf(AgencyForbiddenError);
+    expect(prisma.agency.update).not.toHaveBeenCalled();
+  });
+
+  it("never lets the client change the billing plan", async () => {
+    vi.mocked(prisma.agency.findUnique).mockResolvedValue(null);
+    vi.mocked(prisma.agency.update).mockResolvedValue(agencyFixture());
+    const service = createAgencyService();
+
+    await service.updateProfile("agency-1", "agency_admin", {
+      name: "Demo Agency",
+      slug: "demo-agency",
+      logo: "",
+      primaryColor: "#2563eb"
+    });
+
+    const updateArgs = vi.mocked(prisma.agency.update).mock.calls[0][0];
+    expect(updateArgs.data).not.toHaveProperty("plan");
   });
 });

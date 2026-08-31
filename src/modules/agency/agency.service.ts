@@ -23,6 +23,12 @@ export class AgencyConflictError extends Error {
   }
 }
 
+export class AgencyForbiddenError extends Error {
+  constructor(message = "Permisos insuficientes") {
+    super(message);
+  }
+}
+
 function normalizeOptional(value?: string): string | null | undefined {
   if (value === undefined) {
     return undefined;
@@ -30,7 +36,7 @@ function normalizeOptional(value?: string): string | null | undefined {
   return value.trim() ? value.trim() : null;
 }
 
-function canManageAgencyUsers(role: string): boolean {
+function canManageAgency(role: string): boolean {
   return role === "super_admin" || role === "agency_admin";
 }
 
@@ -55,7 +61,12 @@ export function createAgencyService() {
       return agency;
     },
 
-    async updateProfile(agencyId: string, input: AgencyProfileInput): Promise<AgencyProfile> {
+    async updateProfile(agencyId: string, actorRole: string, input: AgencyProfileInput): Promise<AgencyProfile> {
+      // Cambiar el slug reescribe las URLs publicas de formularios y el routing de email entrante:
+      // no puede quedar en manos de un agency_user.
+      if (!canManageAgency(actorRole)) {
+        throw new AgencyForbiddenError();
+      }
       const slugOwner = await prisma.agency.findUnique({ where: { slug: input.slug }, select: { id: true } });
       if (slugOwner && slugOwner.id !== agencyId) {
         throw new AgencyConflictError("El slug de la agencia ya esta en uso");
@@ -66,8 +77,7 @@ export function createAgencyService() {
           name: input.name,
           slug: input.slug,
           logo: normalizeOptional(input.logo),
-          primaryColor: normalizeOptional(input.primaryColor),
-          ...(input.plan ? { plan: input.plan } : {})
+          primaryColor: normalizeOptional(input.primaryColor)
         },
         select: {
           id: true,
@@ -81,7 +91,10 @@ export function createAgencyService() {
       });
     },
 
-    async listUsers(agencyId: string): Promise<AgencyUserListItem[]> {
+    async listUsers(agencyId: string, actorRole: string): Promise<AgencyUserListItem[]> {
+      if (!canManageAgency(actorRole)) {
+        throw new AgencyForbiddenError();
+      }
       return prisma.user.findMany({
         where: { agencyId },
         select: {
@@ -96,7 +109,7 @@ export function createAgencyService() {
     },
 
     async createUser(agencyId: string, actorRole: string, input: AgencyCreateUserInput): Promise<AgencyUserListItem> {
-      if (!canManageAgencyUsers(actorRole)) {
+      if (!canManageAgency(actorRole)) {
         throw new AgencyResourceNotFoundError("Permisos insuficientes");
       }
       const existing = await prisma.user.findUnique({ where: { email: input.email }, select: { id: true } });
@@ -122,7 +135,7 @@ export function createAgencyService() {
     },
 
     async updateUserRole(agencyId: string, actorRole: string, userId: string, input: AgencyUpdateUserInput): Promise<AgencyUserListItem> {
-      if (!canManageAgencyUsers(actorRole)) {
+      if (!canManageAgency(actorRole)) {
         throw new AgencyResourceNotFoundError("Permisos insuficientes");
       }
       const user = await prisma.user.findFirst({ where: { id: userId, agencyId }, select: { id: true } });
@@ -143,7 +156,7 @@ export function createAgencyService() {
     },
 
     async deleteUser(agencyId: string, actorRole: string, actorUserId: string, userId: string): Promise<AgencyUserListItem> {
-      if (!canManageAgencyUsers(actorRole)) {
+      if (!canManageAgency(actorRole)) {
         throw new AgencyResourceNotFoundError("Permisos insuficientes");
       }
       if (actorUserId === userId) {
