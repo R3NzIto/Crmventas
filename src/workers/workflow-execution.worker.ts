@@ -1,19 +1,43 @@
 import { Worker } from "bullmq";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { sendEmail } from "@/lib/providers/sendgrid";
 import { inboxService } from "@/modules/inbox/inbox.service";
-import { workflowRedisConnectionOptions } from "@/modules/workflows/workflow.queue";
+import { workflowQueuePort, workflowRedisConnectionOptions } from "@/modules/workflows/workflow.queue";
 import { workflowRepository } from "@/modules/workflows/workflow.repository";
 import type { WorkflowExecutionJob } from "@/modules/workflows/workflow.queue";
 import type { WorkflowStepDefinition } from "@/modules/workflows/workflow.types";
+import { registerWorkerShutdown } from "@/workers/worker-shutdown";
+
+/** Tope del wait_delay. Sin limite, un paso mal cargado difiere la ejecucion para siempre. */
+const MAX_WAIT_DELAY_MS = 7 * 24 * 60 * 60 * 1000;
 
 type WorkflowExecutionLogEntry = Prisma.InputJsonObject & {
   step: string;
-  status: "completed" | "failed";
+  status: "completed" | "failed" | "skipped";
   at: string;
   label: string;
   detail?: string;
 };
+
+function resumeLog(stored: Prisma.JsonValue[]): WorkflowExecutionLogEntry[] {
+  // Al reanudar tras un wait_delay hay que conservar lo ya registrado.
+  const entries: WorkflowExecutionLogEntry[] = [];
+  for (const entry of stored) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+      continue;
+    }
+    const record: Record<string, unknown> = entry;
+    entries.push({
+      step: String(record.step ?? ""),
+      status: record.status === "failed" || record.status === "skipped" ? record.status : "completed",
+      at: String(record.at ?? ""),
+      label: String(record.label ?? ""),
+      ...(typeof record.detail === "string" ? { detail: record.detail } : {})
+    });
+  }
+  return entries;
+}
 
 function isWorkflowStep(value: unknown): value is WorkflowStepDefinition {
   if (!value || typeof value !== "object" || !("type" in value)) {
@@ -45,12 +69,6 @@ function describeStep(step: WorkflowStepDefinition): string {
   return step.type;
 }
 
-async function wait(delayMs: number): Promise<void> {
-  await new Promise((resolve) => {
-    setTimeout(resolve, delayMs);
-  });
-}
-
 export async function processWorkflowExecution(data: WorkflowExecutionJob): Promise<void> {
   const execution = await prisma.workflowExecution.findUnique({
     where: { id: data.executionId },
@@ -60,13 +78,35 @@ export async function processWorkflowExecution(data: WorkflowExecutionJob): Prom
     return;
   }
 
-  const log: WorkflowExecutionLogEntry[] = [];
+  const startIndex = data.stepIndex ?? 0;
+  const steps = execution.workflow.steps;
+  const log: WorkflowExecutionLogEntry[] = startIndex > 0 ? resumeLog(execution.log) : [];
   await workflowRepository.updateExecution(execution.id, "running", log);
 
   try {
-    for (const rawStep of execution.workflow.steps) {
+    for (let index = startIndex; index < steps.length; index += 1) {
+      const rawStep = steps[index];
       if (!isWorkflowStep(rawStep)) {
         continue;
+      }
+
+      // wait_delay se difiere en la cola en vez de dormir en proceso: un setTimeout aca
+      // ocupa el unico slot del worker y frena las automatizaciones de todos los tenants.
+      if (rawStep.type === "wait_delay" && rawStep.delayMs) {
+        log.push({
+          step: rawStep.type,
+          status: "completed",
+          at: new Date().toISOString(),
+          label: describeStep(rawStep),
+          detail: `Reanuda en ${Math.round(Math.min(rawStep.delayMs, MAX_WAIT_DELAY_MS) / 1000)}s`
+        });
+        await workflowRepository.updateExecution(execution.id, "running", log);
+        await workflowQueuePort.add(
+          "run",
+          { ...data, stepIndex: index + 1 },
+          { delay: Math.min(rawStep.delayMs, MAX_WAIT_DELAY_MS) }
+        );
+        return;
       }
 
       if (rawStep.type === "add_tag" && rawStep.tag) {
@@ -75,15 +115,43 @@ export async function processWorkflowExecution(data: WorkflowExecutionJob): Prom
       if (rawStep.type === "move_pipeline_stage" && rawStep.stageId) {
         await workflowRepository.moveOpenDeal(data.agencyId, data.contactId, rawStep.stageId);
       }
-      if (rawStep.type === "wait_delay" && rawStep.delayMs) {
-        await wait(rawStep.delayMs);
-      }
       if (rawStep.type === "send_message") {
         const conversationId = rawStep.conversationId ?? data.triggerPayload?.conversationId;
         const message = rawStep.message ?? rawStep.template;
         if (conversationId && message) {
           await inboxService.sendMessage(conversationId, message, data.agencyId, "workflow");
         }
+      }
+      if (rawStep.type === "send_email") {
+        const contact = await prisma.contact.findFirst({
+          where: { id: data.contactId, agencyId: data.agencyId },
+          select: { email: true }
+        });
+        const body = rawStep.body ?? rawStep.template ?? rawStep.message;
+        if (!contact?.email || !body) {
+          log.push({
+            step: rawStep.type,
+            status: "skipped",
+            at: new Date().toISOString(),
+            label: describeStep(rawStep),
+            detail: contact?.email ? "El paso no tiene cuerpo de email" : "El contacto no tiene email"
+          });
+          await workflowRepository.updateExecution(execution.id, "running", log);
+          continue;
+        }
+        await sendEmail(contact.email, rawStep.subject ?? "Mensaje de tu agencia", body, data.agencyId);
+      }
+      if (rawStep.type === "create_task") {
+        // No existe modelo Task en el schema: registrarlo como completado mentia en el historial.
+        log.push({
+          step: rawStep.type,
+          status: "skipped",
+          at: new Date().toISOString(),
+          label: describeStep(rawStep),
+          detail: "Accion no implementada"
+        });
+        await workflowRepository.updateExecution(execution.id, "running", log);
+        continue;
       }
 
       log.push({
@@ -110,8 +178,16 @@ export async function processWorkflowExecution(data: WorkflowExecutionJob): Prom
   }
 }
 
-export const workflowExecutionWorker = new Worker<WorkflowExecutionJob>(
-  "workflow-execution",
-  async (job) => processWorkflowExecution(job.data),
-  { connection: workflowRedisConnectionOptions() }
-);
+export function startWorkflowExecutionWorker(): Worker<WorkflowExecutionJob> {
+  const worker = new Worker<WorkflowExecutionJob>("workflow-execution", async (job) => processWorkflowExecution(job.data), {
+    connection: workflowRedisConnectionOptions(),
+    // Sin tope, los jobs terminados quedan en Redis para siempre.
+    removeOnComplete: { count: 1000 },
+    removeOnFail: { count: 5000 }
+  });
+  registerWorkerShutdown(worker);
+  return worker;
+}
+
+// Importar el modulo no debe abrir una conexion a Redis: los tests importan processWorkflowExecution.
+export const workflowExecutionWorker = process.env.NODE_ENV === "test" ? null : startWorkflowExecutionWorker();

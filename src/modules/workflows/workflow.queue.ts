@@ -9,11 +9,17 @@ interface WorkflowRedisConnectionOptions {
   tls?: Record<string, never>;
 }
 
+export interface WorkflowQueueAddOptions {
+  delay?: number;
+}
+
 export interface WorkflowExecutionJob {
   executionId: string;
   workflowId: string;
   contactId: string;
   agencyId: string;
+  /** Paso desde el que reanudar. Lo setea el propio worker al diferir un wait_delay. */
+  stepIndex?: number;
   triggerPayload?: {
     conversationId?: string;
     channel?: string;
@@ -46,7 +52,7 @@ export function getWorkflowExecutionQueue(): Queue<WorkflowExecutionJob> {
 }
 
 export const workflowQueuePort = {
-  add(name: "run", data: WorkflowExecutionJob): Promise<unknown> {
-    return getWorkflowExecutionQueue().add(name, data);
+  add(name: "run", data: WorkflowExecutionJob, options?: WorkflowQueueAddOptions): Promise<unknown> {
+    return getWorkflowExecutionQueue().add(name, data, options);
   }
 };
