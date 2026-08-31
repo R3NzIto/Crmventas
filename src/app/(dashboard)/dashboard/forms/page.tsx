@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SkeletonList } from "@/components/ui/skeleton";
 
 type FormFieldType = "text" | "email" | "phone" | "textarea" | "select" | "checkbox";
 
@@ -349,7 +350,7 @@ export default function DashboardFormsRoute() {
         {error ? <div className="m-4 rounded border border-red-200 bg-red-50 px-3 py-2 text-body-sm text-red-700">{error}</div> : null}
         <div className="max-h-[28rem] overflow-y-auto md:h-[calc(100vh-12rem)] md:max-h-none">
           {loading ? (
-            <p className="p-4 text-body-sm text-secondary">Cargando formularios...</p>
+            <SkeletonList items={3} />
           ) : forms.length === 0 ? (
             <p className="p-4 text-body-sm text-secondary">Todavía no hay formularios.</p>
           ) : (

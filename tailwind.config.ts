@@ -23,6 +23,15 @@ const config: Config = {
           DEFAULT: "hsl(var(--outline))",
           variant: "hsl(var(--outline-variant))"
         },
+        // Faltaban: el codigo usaba text-on-surface (45 veces) y text-on-background
+        // (7 veces), que sin definir no generaban ninguna regla CSS.
+        "on-surface": {
+          DEFAULT: "hsl(var(--on-surface))",
+          variant: "hsl(var(--on-surface-variant))"
+        },
+        "on-background": "hsl(var(--on-background))",
+        success: "hsl(var(--success))",
+        warning: "hsl(var(--warning))",
         primary: {
           DEFAULT: "hsl(var(--primary))",
           foreground: "hsl(var(--primary-foreground))",
@@ -55,12 +64,21 @@ const config: Config = {
           "container-foreground": "hsl(var(--destructive-container-foreground))"
         }
       },
+      // Radios escalonados: mas cerrados en elementos internos, mas suaves en
+      // contenedores. Antes lg y xl valian los dos 8px, sin escala real.
       borderRadius: {
-        sm: "2px",
-        DEFAULT: "4px",
-        md: "6px",
-        lg: "8px",
-        xl: "8px"
+        sm: "3px",
+        DEFAULT: "5px",
+        md: "7px",
+        lg: "10px",
+        xl: "14px",
+        "2xl": "20px"
+      },
+      boxShadow: {
+        sm: "var(--shadow-sm)",
+        DEFAULT: "var(--shadow-sm)",
+        md: "var(--shadow-md)",
+        lg: "var(--shadow-lg)"
       },
       spacing: {
         "container-padding": "24px",
@@ -73,17 +91,19 @@ const config: Config = {
         "stack-sm": "8px"
       },
       fontFamily: {
-        sans: ["Inter", "ui-sans-serif", "system-ui", "Segoe UI", "Arial", "sans-serif"]
+        sans: ["var(--font-sans)", "Inter", "ui-sans-serif", "system-ui", "Segoe UI", "Arial", "sans-serif"]
       },
+      // Tracking negativo en los tamanios grandes y positivo en las etiquetas
+      // chicas: sin eso los titulos se ven flojos y las labels apretadas.
       fontSize: {
         "body-sm": ["13px", { lineHeight: "18px", fontWeight: "400" }],
         "body-md": ["14px", { lineHeight: "20px", fontWeight: "400" }],
         "body-lg": ["16px", { lineHeight: "24px", fontWeight: "400" }],
-        "label-sm": ["11px", { lineHeight: "14px", letterSpacing: "0", fontWeight: "600" }],
-        "label-md": ["12px", { lineHeight: "16px", letterSpacing: "0", fontWeight: "600" }],
-        "headline-sm": ["18px", { lineHeight: "26px", fontWeight: "600" }],
-        "display-md": ["24px", { lineHeight: "32px", letterSpacing: "0", fontWeight: "600" }],
-        "display-lg": ["30px", { lineHeight: "38px", letterSpacing: "0", fontWeight: "600" }]
+        "label-sm": ["11px", { lineHeight: "14px", letterSpacing: "0.04em", fontWeight: "600" }],
+        "label-md": ["12px", { lineHeight: "16px", letterSpacing: "0.01em", fontWeight: "500" }],
+        "headline-sm": ["18px", { lineHeight: "25px", letterSpacing: "-0.011em", fontWeight: "600" }],
+        "display-md": ["24px", { lineHeight: "30px", letterSpacing: "-0.019em", fontWeight: "600" }],
+        "display-lg": ["31px", { lineHeight: "37px", letterSpacing: "-0.023em", fontWeight: "600" }]
       }
     }
   },

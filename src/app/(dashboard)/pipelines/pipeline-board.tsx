@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { SkeletonPanel } from "@/components/ui/skeleton";
 
 interface PipelineContact {
   id: string;
@@ -495,7 +496,7 @@ export function PipelineBoard() {
         {error ? <div className="mb-4 rounded border border-red-200 bg-red-50 px-3 py-2 text-body-sm text-red-700">{error}</div> : null}
 
         {loading ? (
-          <div className="rounded-lg border border-outline-variant bg-surface-container-lowest p-8 text-center text-body-sm text-secondary">Cargando pipeline...</div>
+          <div className="grid gap-4 md:grid-cols-3"><SkeletonPanel /><SkeletonPanel /><SkeletonPanel /></div>
         ) : !selectedPipeline ? (
           <div className="rounded-lg border border-outline-variant bg-surface-container-lowest p-8 text-center text-body-sm text-secondary">Crea un pipeline para empezar a gestionar oportunidades.</div>
         ) : selectedPipeline.stages.length === 0 ? (

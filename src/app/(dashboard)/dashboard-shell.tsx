@@ -21,7 +21,13 @@ interface MeResponse {
   };
 }
 
-function hexToHsl(hex: string): string {
+interface Hsl {
+  hue: number;
+  saturation: number;
+  lightness: number;
+}
+
+function hexToHsl(hex: string): Hsl {
   const normalized = hex.replace("#", "");
   const red = parseInt(normalized.slice(0, 2), 16) / 255;
   const green = parseInt(normalized.slice(2, 4), 16) / 255;
@@ -45,7 +51,53 @@ function hexToHsl(hex: string): string {
     hue *= 60;
   }
 
-  return `${Math.round(hue)} ${Math.round(saturation * 100)}% ${Math.round(lightness * 100)}%`;
+  return { hue: Math.round(hue), saturation: saturation * 100, lightness: lightness * 100 };
+}
+
+function channel(value: number): number {
+  const normalized = value / 255;
+  return normalized <= 0.03928 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
+}
+
+/** Luminancia relativa segun WCAG, para decidir si el texto encima va claro u oscuro. */
+function relativeLuminance(hex: string): number {
+  const normalized = hex.replace("#", "");
+  const red = channel(parseInt(normalized.slice(0, 2), 16));
+  const green = channel(parseInt(normalized.slice(2, 4), 16));
+  const blue = channel(parseInt(normalized.slice(4, 6), 16));
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+function hsl({ hue, saturation, lightness }: Hsl): string {
+  return `${hue} ${Math.round(saturation)}% ${Math.round(lightness)}%`;
+}
+
+function clamp(value: number, min = 0, max = 100): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+/**
+ * Deriva la rampa completa a partir del color de marca de la agencia.
+ *
+ * Antes solo se sobreescribia --primary: una agencia con marca azul mantenia el
+ * --primary-container verde por defecto, asi que el hover de sus botones
+ * cambiaba de color. Y --primary-foreground quedaba fijo en blanco, ilegible
+ * sobre marcas claras.
+ */
+function brandPalette(hex: string): CSSProperties {
+  const base = hexToHsl(hex);
+  const isLight = relativeLuminance(hex) > 0.45;
+
+  return {
+    "--primary": hsl(base),
+    "--primary-foreground": isLight ? `${base.hue} 60% 12%` : "0 0% 100%",
+    // El contenedor es el estado hover: se oscurece o aclara segun de donde parta.
+    "--primary-container": hsl({ ...base, lightness: clamp(base.lightness + (isLight ? -10 : 8), 8, 92) }),
+    "--primary-container-foreground": isLight ? `${base.hue} 60% 12%` : "0 0% 100%",
+    "--primary-fixed": hsl({ hue: base.hue, saturation: clamp(base.saturation * 0.55, 0, 70), lightness: 92 }),
+    "--primary-fixed-dim": hsl({ hue: base.hue, saturation: clamp(base.saturation * 0.5, 0, 60), lightness: 80 }),
+    "--primary-fixed-foreground": `${base.hue} 60% 12%`
+  } as CSSProperties;
 }
 
 export function DashboardShell({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -68,7 +120,7 @@ export function DashboardShell({ children }: Readonly<{ children: React.ReactNod
     if (!primaryColor || !/^#[0-9a-f]{6}$/i.test(primaryColor)) {
       return undefined;
     }
-    return { "--primary": hexToHsl(primaryColor) } as CSSProperties;
+    return brandPalette(primaryColor);
   }, [me]);
 
   return (

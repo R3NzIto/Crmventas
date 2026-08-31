@@ -14,3 +14,9 @@ playwright-report/
 
 graphify-out/
 graphify_report.md/
+
+# Skills de agentes instaladas localmente (npx skills add).
+# Si el equipo las quiere compartidas, versionar skills-lock.json y quitarlo de aca.
+.agents/
+.claude/skills/
+skills-lock.json

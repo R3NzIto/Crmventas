@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SkeletonRows } from "@/components/ui/skeleton";
 
 interface AgencyUser {
   id: string;
@@ -151,11 +152,7 @@ export default function AgencyUsersRoute() {
           </thead>
           <tbody>
             {loading ? (
-              <tr>
-                <td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">
-                  Cargando usuarios...
-                </td>
-              </tr>
+              <SkeletonRows rows={4} columns={4} />
             ) : users.length === 0 ? (
               <tr>
                 <td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">

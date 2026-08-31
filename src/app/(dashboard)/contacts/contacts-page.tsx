@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SkeletonRows } from "@/components/ui/skeleton";
 
 interface ContactRow {
   id: string;
@@ -268,11 +269,7 @@ export function ContactsPage() {
             </thead>
             <tbody className="divide-y divide-outline-variant">
               {loading ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-body-sm text-secondary">
-                    Cargando contactos...
-                  </td>
-                </tr>
+                <SkeletonRows rows={6} columns={6} />
               ) : contacts.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-8 text-center text-body-sm text-secondary">

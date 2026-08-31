@@ -4,6 +4,7 @@ import { Flame, RefreshCw, Search, Send, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SkeletonPanel } from "@/components/ui/skeleton";
 
 type LeadIntent = "pricing" | "demo" | "buying_interest" | "support" | "spam" | "follow_up" | "other";
 type LeadUrgency = "low" | "medium" | "high";
@@ -133,7 +134,7 @@ export default function LeadsRoute() {
 
       <div className="flex flex-col gap-unit">
         {loading ? (
-          <p className="rounded-lg border border-outline-variant bg-surface-container-lowest p-8 text-center text-body-sm text-secondary">Cargando leads IA...</p>
+          <div className="space-y-3"><SkeletonPanel /><SkeletonPanel /><SkeletonPanel /></div>
         ) : leads.length === 0 ? (
           <p className="rounded-lg border border-outline-variant bg-surface-container-lowest p-8 text-center text-body-sm text-secondary">No hay leads calificados para estos filtros.</p>
         ) : (

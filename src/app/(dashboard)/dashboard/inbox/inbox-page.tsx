@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { SkeletonList } from "@/components/ui/skeleton";
 
 type Channel = "email" | "sms" | "whatsapp";
 type Status = "OPEN" | "CLOSED" | "SNOOZED";
@@ -275,7 +276,7 @@ export function InboxPage() {
         </div>
         <div className="max-h-[32rem] overflow-y-auto md:h-[calc(100vh-13rem)] md:max-h-none">
           {error ? <p className="p-4 text-body-sm text-red-600">{error}</p> : null}
-          {listLoading ? <p className="p-4 text-body-sm text-secondary">Cargando conversaciones...</p> : null}
+          {listLoading ? <SkeletonList items={5} /> : null}
           {!listLoading && !error && conversations.length === 0 ? (
             <p className="p-4 text-body-sm text-secondary">No se encontraron conversaciones.</p>
           ) : null}
