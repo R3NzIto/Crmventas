@@ -4,6 +4,8 @@ import { Flame, RefreshCw, Search, Send, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SkeletonPanel } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
 
 type LeadIntent = "pricing" | "demo" | "buying_interest" | "support" | "spam" | "follow_up" | "other";
 type LeadUrgency = "low" | "medium" | "high";
@@ -40,12 +42,12 @@ function contactName(lead: LeadQualification): string {
 
 function scoreClass(score: number): string {
   if (score >= 80) {
-    return "bg-emerald-100 text-emerald-700";
+    return "bg-success-container text-success-container-foreground";
   }
   if (score >= 60) {
-    return "bg-amber-100 text-amber-700";
+    return "bg-warning-container text-warning-container-foreground";
   }
-  return "bg-slate-100 text-slate-600";
+  return "bg-surface-container text-secondary";
 }
 
 export default function LeadsRoute() {
@@ -92,7 +94,6 @@ export default function LeadsRoute() {
     <section className="flex min-h-[calc(100vh-64px)] flex-col gap-stack-lg p-container-padding">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-label-sm uppercase text-primary">Modulo de inteligencia</p>
           <h1 className="flex items-center gap-2 text-display-lg text-on-background">
             Leads calificados
             <Sparkles className="h-5 w-5 text-primary" />
@@ -129,13 +130,19 @@ export default function LeadsRoute() {
         </select>
       </div>
 
-      {error ? <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-body-sm text-red-700">{error}</div> : null}
+      {error ? <div className="rounded bg-destructive-container px-3 py-2.5 text-body-sm text-destructive-container-foreground">{error}</div> : null}
 
       <div className="flex flex-col gap-unit">
         {loading ? (
-          <p className="rounded-lg border border-outline-variant bg-surface-container-lowest p-8 text-center text-body-sm text-secondary">Cargando leads IA...</p>
+          <div className="space-y-3"><SkeletonPanel /><SkeletonPanel /><SkeletonPanel /></div>
         ) : leads.length === 0 ? (
-          <p className="rounded-lg border border-outline-variant bg-surface-container-lowest p-8 text-center text-body-sm text-secondary">No hay leads calificados para estos filtros.</p>
+          <div className="rounded-xl border border-outline-variant bg-surface-container-lowest">
+            <EmptyState
+              icon={Sparkles}
+              title="Sin leads calificados"
+              description="La IA califica los mensajes entrantes. Cuando alguno supere el score mínimo, aparece acá."
+            />
+          </div>
         ) : (
           leads.map((lead) => (
             <article key={lead.id} className="grid gap-4 rounded-lg border border-outline-variant bg-surface-container-lowest p-stack-md shadow-sm transition-colors hover:bg-surface-bright xl:grid-cols-[8rem_15rem_1fr_17rem]">

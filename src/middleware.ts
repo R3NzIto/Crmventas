@@ -16,12 +16,6 @@ export function isAuthorizedForAgency(input: TenantAuthorizationInput): boolean 
   return input.userAgencyId === input.resourceAgencyId;
 }
 
-export function headersWithAgencyId(request: NextRequest, agencyId: string): Headers {
-  const headers = new Headers(request.headers);
-  headers.set("x-agency-id", agencyId);
-  return headers;
-}
-
 export async function middleware(request: NextRequest) {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
   const agencyId = typeof token?.agencyId === "string" ? token.agencyId : undefined;
@@ -39,12 +33,10 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  const authorizedAgencyId = agencyId;
-  return NextResponse.next({
-    request: {
-      headers: headersWithAgencyId(request, authorizedAgencyId)
-    }
-  });
+  // Deliberadamente NO se inyecta un header x-agency-id: el matcher no cubre /api/*,
+  // asi que cualquier handler que confiara en ese header seria falsificable con un curl.
+  // El tenant se resuelve siempre con getAgencyContext(), que lee el JWT firmado.
+  return NextResponse.next();
 }
 
 export const config = {

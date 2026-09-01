@@ -53,6 +53,18 @@ async function getStoredTwilioConfig(agencyId: string): Promise<{ sms: TwilioCha
   };
 }
 
+/**
+ * Auth token de la agencia para validar firmas de webhooks entrantes.
+ * Resuelve igual que getTwilioCredentials: config del canal, luego SMS, luego env.
+ */
+export async function getTwilioAuthToken(agencyId: string, channel: "sms" | "whatsapp"): Promise<string | null> {
+  const stored = await getStoredTwilioConfig(agencyId);
+  const channelConfig = channel === "whatsapp" ? stored.whatsapp : stored.sms;
+  const authToken =
+    channelConfig.authToken ?? stored.sms.authToken ?? (await getAgencyEnv(agencyId, "TWILIO_AUTH_TOKEN", "TWILIO_AUTH_TOKEN"));
+  return authToken ?? null;
+}
+
 async function getTwilioCredentials(agencyId: string, channel: "sms" | "whatsapp"): Promise<TwilioCredentials> {
   const stored = await getStoredTwilioConfig(agencyId);
   const channelConfig = channel === "whatsapp" ? stored.whatsapp : stored.sms;

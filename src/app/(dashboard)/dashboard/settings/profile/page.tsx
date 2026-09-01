@@ -45,8 +45,7 @@ export default function AgencyProfileRoute() {
         name: String(formData.get("name") ?? ""),
         slug: String(formData.get("slug") ?? ""),
         logo: String(formData.get("logo") ?? ""),
-        primaryColor: String(formData.get("primaryColor") ?? ""),
-        plan: String(formData.get("plan") ?? "")
+        primaryColor: String(formData.get("primaryColor") ?? "")
       })
     });
     setSaving(false);
@@ -82,7 +81,8 @@ export default function AgencyProfileRoute() {
           </div>
           <div className="space-y-2">
             <Label htmlFor="plan">Plan</Label>
-            <Input id="plan" name="plan" defaultValue={profile?.plan ?? "trial"} />
+            <Input id="plan" name="plan" value={profile?.plan ?? "trial"} readOnly disabled />
+            <p className="text-xs text-muted-foreground">El plan se gestiona desde facturacion.</p>
           </div>
         </div>
         <div className="flex items-center gap-3">

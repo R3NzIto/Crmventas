@@ -9,6 +9,9 @@ const credentialsSchema = z.object({
   password: z.string().min(1)
 });
 
+/** Cada cuanto se reconfirman agencyId y role contra la base. */
+const TOKEN_REVALIDATION_INTERVAL_MS = 5 * 60 * 1000;
+
 interface TenantUser extends NextAuthUser {
   agencyId: string;
   role: string;
@@ -53,13 +56,37 @@ export const authOptions: NextAuthOptions = {
     })
   ],
   callbacks: {
-    jwt({ token, user }) {
+    async jwt({ token, user }) {
       if (user) {
         const tenantUser = user as TenantUser;
         token.userId = tenantUser.id;
         token.agencyId = tenantUser.agencyId;
         token.role = tenantUser.role;
+        token.checkedAt = Date.now();
+        return token;
       }
+
+      // El JWT lleva agencyId y role adentro: sin revalidar, un usuario eliminado o
+      // degradado de rol conserva sus permisos viejos hasta que expire el token.
+      if (Date.now() - (token.checkedAt ?? 0) < TOKEN_REVALIDATION_INTERVAL_MS) {
+        return token;
+      }
+
+      const userId = token.userId ?? token.sub;
+      const current = userId
+        ? await prisma.user.findUnique({ where: { id: userId }, select: { agencyId: true, role: true } })
+        : null;
+
+      if (!current) {
+        // Sin agencyId, getAgencyContext devuelve 401 y el middleware manda al login.
+        token.agencyId = undefined;
+        token.role = undefined;
+        return token;
+      }
+
+      token.agencyId = current.agencyId;
+      token.role = current.role;
+      token.checkedAt = Date.now();
       return token;
     },
     session({ session, token }) {

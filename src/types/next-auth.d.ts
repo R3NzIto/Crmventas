@@ -15,5 +15,7 @@ declare module "next-auth/jwt" {
     userId?: string;
     agencyId?: string;
     role?: string;
+    /** Epoch ms de la ultima revalidacion contra la base. */
+    checkedAt?: number;
   }
 }

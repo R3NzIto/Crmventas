@@ -1,5 +1,5 @@
 import type { Conversation, Contact, Message } from "@prisma/client";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createInboxService, type InboxProviderPort } from "@/modules/inbox/inbox.service";
 
 vi.mock("@/lib/prisma", () => ({
@@ -7,10 +7,12 @@ vi.mock("@/lib/prisma", () => ({
     conversation: {
       findMany: vi.fn(),
       findFirst: vi.fn(),
-      update: vi.fn()
+      update: vi.fn(),
+      upsert: vi.fn()
     },
     message: {
       create: vi.fn(),
+      update: vi.fn(),
       updateMany: vi.fn()
     },
     user: {
@@ -19,7 +21,8 @@ vi.mock("@/lib/prisma", () => ({
     contact: {
       findFirst: vi.fn(),
       update: vi.fn(),
-      create: vi.fn()
+      create: vi.fn(),
+      upsert: vi.fn()
     },
     deal: {
       findFirst: vi.fn(),
@@ -29,6 +32,7 @@ vi.mock("@/lib/prisma", () => ({
       findFirst: vi.fn()
     },
     agencyChannelConfig: {
+      findUnique: vi.fn(),
       upsert: vi.fn()
     }
   }
@@ -41,6 +45,7 @@ vi.mock("@/modules/workflows/workflow.engine", () => ({
 }));
 
 import { prisma } from "@/lib/prisma";
+import { workflowEngine } from "@/modules/workflows/workflow.engine";
 
 function providersMock(): InboxProviderPort {
   return {
@@ -95,6 +100,10 @@ function messageFixture(overrides: Partial<Message> = {}): Message {
 }
 
 describe("inbox service", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   it("lists conversations with agency-scoped filters", async () => {
     vi.mocked(prisma.conversation.findMany).mockResolvedValue([]);
     const service = createInboxService(providersMock());
@@ -121,7 +130,8 @@ describe("inbox service", () => {
     const providers = providersMock();
     const conversationWithContact = { ...conversationFixture(), contact: contactFixture() } as unknown as Conversation;
     vi.mocked(prisma.conversation.findFirst).mockResolvedValue(conversationWithContact);
-    vi.mocked(prisma.message.create).mockResolvedValue(messageFixture());
+    vi.mocked(prisma.message.create).mockResolvedValue(messageFixture({ status: "pending", sentAt: null }));
+    vi.mocked(prisma.message.update).mockResolvedValue(messageFixture());
     vi.mocked(prisma.conversation.update).mockResolvedValue(conversationFixture());
     const service = createInboxService(providers);
 
@@ -134,10 +144,26 @@ describe("inbox service", () => {
         data: expect.objectContaining({
           conversationId: "conversation-1",
           direction: "outbound",
-          content: "Hello"
+          content: "Hello",
+          status: "pending"
         })
       })
     );
+  });
+
+  it("keeps a failed outbound message on record instead of losing it", async () => {
+    const providers = providersMock();
+    vi.mocked(providers.sendSMS).mockRejectedValue(new Error("Twilio caido"));
+    const conversationWithContact = { ...conversationFixture(), contact: contactFixture() } as unknown as Conversation;
+    vi.mocked(prisma.conversation.findFirst).mockResolvedValue(conversationWithContact);
+    vi.mocked(prisma.message.create).mockResolvedValue(messageFixture({ status: "pending", sentAt: null }));
+    vi.mocked(prisma.message.update).mockResolvedValue(messageFixture({ status: "failed" }));
+    const service = createInboxService(providers);
+
+    await expect(service.sendMessage("conversation-1", "Hello", "agency-1", "user-1")).rejects.toThrow("Twilio caido");
+
+    expect(prisma.message.update).toHaveBeenCalledWith({ where: { id: "message-1" }, data: { status: "failed" } });
+    expect(prisma.conversation.update).not.toHaveBeenCalled();
   });
 
   it("marks inbound messages as read inside the agency scope", async () => {
@@ -164,6 +190,83 @@ describe("inbox service", () => {
     expect(conversation.status).toBe("SNOOZED");
     expect(prisma.conversation.findFirst).toHaveBeenCalledWith({ where: { id: "conversation-1", agencyId: "agency-1" }, select: { id: true } });
     expect(prisma.conversation.update).toHaveBeenCalledWith({ where: { id: "conversation-1" }, data: { status: "SNOOZED" } });
+  });
+
+  it("upserts contact and conversation atomically for an inbound email", async () => {
+    vi.mocked(prisma.contact.upsert).mockResolvedValue(contactFixture());
+    vi.mocked(prisma.conversation.upsert).mockResolvedValue(conversationFixture({ channel: "email" }));
+    vi.mocked(prisma.message.create).mockResolvedValue(messageFixture({ direction: "inbound", status: "received" }));
+    vi.mocked(prisma.conversation.update).mockResolvedValue(conversationFixture());
+    const service = createInboxService(providersMock());
+
+    await service.upsertInboundMessage({
+      agencyId: "agency-1",
+      channel: "email",
+      from: "ada@example.com",
+      content: "Quiero precios"
+    });
+
+    // Con find-then-create, dos workers en paralelo creaban el mismo contacto dos veces.
+    expect(prisma.contact.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { agencyId_email: { agencyId: "agency-1", email: "ada@example.com" } }
+      })
+    );
+    expect(prisma.conversation.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          agencyId_contactId_channel: { agencyId: "agency-1", contactId: "contact-1", channel: "email" }
+        }
+      })
+    );
+    expect(prisma.contact.create).not.toHaveBeenCalled();
+  });
+
+  it("keys the inbound contact upsert by phone for non-email channels", async () => {
+    vi.mocked(prisma.contact.upsert).mockResolvedValue(contactFixture());
+    vi.mocked(prisma.conversation.upsert).mockResolvedValue(conversationFixture());
+    vi.mocked(prisma.message.create).mockResolvedValue(messageFixture({ direction: "inbound", status: "received" }));
+    vi.mocked(prisma.conversation.update).mockResolvedValue(conversationFixture());
+    const service = createInboxService(providersMock());
+
+    await service.upsertInboundMessage({
+      agencyId: "agency-1",
+      channel: "sms",
+      from: "+15550123",
+      content: "Hola"
+    });
+
+    expect(prisma.contact.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { agencyId_phone: { agencyId: "agency-1", phone: "+15550123" } },
+        create: expect.objectContaining({ phone: "+15550123", email: undefined })
+      })
+    );
+    expect(workflowEngine.handleTrigger).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "message_received", agencyId: "agency-1", channel: "sms" })
+    );
+  });
+
+  it("keeps stored channel secrets when the input omits them", async () => {
+    vi.mocked(prisma.agencyChannelConfig.findUnique).mockResolvedValue({
+      emailConfig: null,
+      smsConfig: { accountSid: "encrypted-sid", authToken: "encrypted-token", phoneNumber: "+15550000" },
+      whatsappConfig: null
+    } as unknown as Awaited<ReturnType<typeof prisma.agencyChannelConfig.findUnique>>);
+    vi.mocked(prisma.agencyChannelConfig.upsert).mockResolvedValue(
+      {} as unknown as Awaited<ReturnType<typeof prisma.agencyChannelConfig.upsert>>
+    );
+    const service = createInboxService(providersMock());
+
+    // El formulario de canales solo reenvia el numero: las credenciales llegan vacias.
+    await service.saveChannelConfig("agency-1", { sms: { phoneNumber: "+15559999" } });
+
+    const upsertArgs = vi.mocked(prisma.agencyChannelConfig.upsert).mock.calls[0][0];
+    expect(upsertArgs.update.smsConfig).toEqual({
+      accountSid: "encrypted-sid",
+      authToken: "encrypted-token",
+      phoneNumber: "+15559999"
+    });
   });
 
   it("creates a deal from an inbox conversation scoped to the agency", async () => {

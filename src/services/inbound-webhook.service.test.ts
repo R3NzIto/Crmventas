@@ -1,8 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createInboundWebhookService, InvalidInboundWebhookPayloadError } from "@/services/inbound-webhook.service";
+import {
+  createInboundWebhookService,
+  InvalidInboundWebhookPayloadError,
+  UnauthorizedInboundWebhookError,
+  type InboundTwilioAuthPort
+} from "@/services/inbound-webhook.service";
 
 vi.mock("@/lib/providers/twilio", () => ({
-  validateTwilioSignature: vi.fn()
+  validateTwilioSignature: vi.fn(),
+  getTwilioAuthToken: vi.fn()
+}));
+
+vi.mock("@/modules/inbox/inbox-routing", () => ({
+  findAgencyIdByPhoneNumber: vi.fn()
 }));
 
 import { validateTwilioSignature } from "@/lib/providers/twilio";
@@ -13,11 +23,16 @@ function formData(values: Record<string, string>): FormData {
   return data;
 }
 
+function twilioAuth(token: string | null): InboundTwilioAuthPort {
+  return { resolveAuthToken: vi.fn().mockResolvedValue(token) };
+}
+
 describe("inbound webhook service", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     delete process.env.TWILIO_AUTH_TOKEN;
     delete process.env.TWILIO_VALIDATE_SIGNATURE;
+    delete process.env.SENDGRID_INBOUND_TOKEN;
   });
 
   it("enqueues a valid SMS payload when signature validation is disabled", async () => {
@@ -40,33 +55,50 @@ describe("inbound webhook service", () => {
     });
   });
 
-  it("does not enqueue Twilio payloads with invalid signatures", async () => {
-    process.env.TWILIO_AUTH_TOKEN = "secret";
+  it("rejects Twilio payloads with invalid signatures", async () => {
     vi.mocked(validateTwilioSignature).mockReturnValue(false);
     const queue = { add: vi.fn() };
-    const service = createInboundWebhookService(queue);
+    const service = createInboundWebhookService(queue, twilioAuth("agency-token"));
 
-    const result = await service.handleWhatsapp(
-      formData({ From: "whatsapp:+155501", To: "whatsapp:+155502", Body: "Hola" }),
-      "https://example.com/webhook",
-      "bad-signature"
-    );
-
-    expect(result).toEqual({ received: true, enqueued: false, error: "Invalid Twilio signature" });
+    await expect(
+      service.handleWhatsapp(
+        formData({ From: "whatsapp:+155501", To: "whatsapp:+155502", Body: "Hola" }),
+        "https://example.com/webhook",
+        "bad-signature"
+      )
+    ).rejects.toBeInstanceOf(UnauthorizedInboundWebhookError);
     expect(queue.add).not.toHaveBeenCalled();
   });
 
-  it("does not enqueue Twilio payloads when signature validation is enabled without an auth token", async () => {
-    const queue = { add: vi.fn() };
-    const service = createInboundWebhookService(queue);
+  it("validates the signature with the auth token of the agency that owns the number", async () => {
+    vi.mocked(validateTwilioSignature).mockReturnValue(true);
+    const auth = twilioAuth("agency-token");
+    const queue = { add: vi.fn().mockResolvedValue({ id: "job-1" }) };
+    const service = createInboundWebhookService(queue, auth);
 
-    const result = await service.handleSms(
+    await service.handleSms(
       formData({ From: "+155501", To: "+155502", Body: "Necesito precio" }),
       "https://example.com/webhook",
-      null
+      "good-signature"
     );
 
-    expect(result).toEqual({ received: true, enqueued: false, error: "Invalid Twilio signature" });
+    expect(auth.resolveAuthToken).toHaveBeenCalledWith("+155502", "sms");
+    expect(validateTwilioSignature).toHaveBeenCalledWith(
+      "agency-token",
+      "good-signature",
+      "https://example.com/webhook",
+      expect.objectContaining({ To: "+155502" })
+    );
+    expect(queue.add).toHaveBeenCalled();
+  });
+
+  it("rejects Twilio payloads when the destination number maps to no agency", async () => {
+    const queue = { add: vi.fn() };
+    const service = createInboundWebhookService(queue, twilioAuth(null));
+
+    await expect(
+      service.handleSms(formData({ From: "+155501", To: "+155502", Body: "Necesito precio" }), "https://example.com/webhook", null)
+    ).rejects.toBeInstanceOf(UnauthorizedInboundWebhookError);
     expect(validateTwilioSignature).not.toHaveBeenCalled();
     expect(queue.add).not.toHaveBeenCalled();
   });
@@ -78,7 +110,8 @@ describe("inbound webhook service", () => {
     await expect(service.handleSms(formData({ From: "+155501", To: "+155502" }), "https://example.com/webhook", null)).rejects.toThrow();
   });
 
-  it("enqueues email payloads with text content", async () => {
+  it("enqueues email payloads with text content when the webhook token matches", async () => {
+    process.env.SENDGRID_INBOUND_TOKEN = "inbound-secret";
     const queue = { add: vi.fn().mockResolvedValue({ id: "job-1" }) };
     const service = createInboundWebhookService(queue);
 
@@ -88,7 +121,8 @@ describe("inbound webhook service", () => {
         to: "ventas@demo.test",
         subject: "Demo",
         text: "Quiero una demo"
-      })
+      }),
+      "inbound-secret"
     );
 
     expect(queue.add).toHaveBeenCalledWith("inbound", {
@@ -101,11 +135,33 @@ describe("inbound webhook service", () => {
     });
   });
 
+  it("rejects inbound email with a wrong webhook token", async () => {
+    process.env.SENDGRID_INBOUND_TOKEN = "inbound-secret";
+    const queue = { add: vi.fn() };
+    const service = createInboundWebhookService(queue);
+
+    await expect(
+      service.handleEmail(formData({ from: "lead@example.com", to: "ventas@demo.test", text: "Hola" }), "wrong-token")
+    ).rejects.toBeInstanceOf(UnauthorizedInboundWebhookError);
+    expect(queue.add).not.toHaveBeenCalled();
+  });
+
+  it("rejects inbound email when no webhook token is configured", async () => {
+    const queue = { add: vi.fn() };
+    const service = createInboundWebhookService(queue);
+
+    await expect(
+      service.handleEmail(formData({ from: "lead@example.com", to: "ventas@demo.test", text: "Hola" }), null)
+    ).rejects.toBeInstanceOf(UnauthorizedInboundWebhookError);
+    expect(queue.add).not.toHaveBeenCalled();
+  });
+
   it("rejects email payloads without text or html content", async () => {
+    process.env.SENDGRID_INBOUND_TOKEN = "inbound-secret";
     const service = createInboundWebhookService({ add: vi.fn() });
 
-    await expect(service.handleEmail(formData({ from: "lead@example.com", to: "ventas@demo.test" }))).rejects.toThrow(
-      InvalidInboundWebhookPayloadError
-    );
+    await expect(
+      service.handleEmail(formData({ from: "lead@example.com", to: "ventas@demo.test" }), "inbound-secret")
+    ).rejects.toThrow(InvalidInboundWebhookPayloadError);
   });
 });

@@ -60,53 +60,63 @@ enum WorkflowExecutionStatus {
 }
 
 model Agency {
-  id           String         @id @default(cuid())
-  name         String
-  slug         String         @unique
-  logo         String?
-  primaryColor String?
-  plan         String
-  createdAt    DateTime       @default(now())
-  users        User[]
-  contacts     Contact[]
-  pipelines    Pipeline[]
+  id            String               @id @default(cuid())
+  name          String
+  slug          String               @unique
+  logo          String?
+  primaryColor  String?
+  plan          String
+  createdAt     DateTime             @default(now())
+  users         User[]
+  contacts      Contact[]
+  pipelines     Pipeline[]
   conversations Conversation[]
-  workflows    Workflow[]
-  forms        Form[]
+  workflows     Workflow[]
+  forms         Form[]
   channelConfig AgencyChannelConfig?
+  notes         Note[]
+  tasks         Task[]
 }
 
 model User {
-  id             String   @id @default(cuid())
-  email          String   @unique
-  hashedPassword String
-  role           UserRole
-  agencyId       String
-  agency         Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
-  createdAt      DateTime @default(now())
+  id                    String         @id @default(cuid())
+  email                 String         @unique
+  hashedPassword        String
+  role                  UserRole
+  agencyId              String
+  agency                Agency         @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  createdAt             DateTime       @default(now())
   assignedConversations Conversation[] @relation("AssignedConversations")
+  notes                 Note[]
+  assignedTasks         Task[]         @relation("AssignedTasks")
 }
 
 model Contact {
-  id              String           @id @default(cuid())
-  agencyId        String
-  agency          Agency           @relation(fields: [agencyId], references: [id], onDelete: Cascade)
-  firstName       String
-  lastName        String
-  email           String?
-  phone           String?
-  tags            String[]         @default([])
-  customFields    Json             @default("{}")
-  source          String?
-  createdAt       DateTime         @default(now())
-  deals           Deal[]
-  conversations   Conversation[]
+  id                 String              @id @default(cuid())
+  agencyId           String
+  agency             Agency              @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  firstName          String
+  lastName           String
+  email              String?
+  phone              String?
+  tags               String[]            @default([])
+  customFields       Json                @default("{}")
+  source             String?
+  createdAt          DateTime            @default(now())
+  deals              Deal[]
+  conversations      Conversation[]
   leadQualifications LeadQualification[]
-  workflowRuns    WorkflowExecution[]
-  formSubmissions FormSubmission[]
+  workflowRuns       WorkflowExecution[]
+  formSubmissions    FormSubmission[]
+  notes              Note[]
+  tasks              Task[]
 
+  // Permiten upsert atomico al recibir mensajes entrantes: con find-then-create,
+  // dos workers en paralelo crean el mismo contacto dos veces.
+  // email y phone son nullable y en Postgres los NULL no colisionan entre si.
+  @@unique([agencyId, email])
+  @@unique([agencyId, phone])
   @@index([agencyId])
-  @@index([agencyId, email])
 }
 
 model Pipeline {
@@ -148,35 +158,37 @@ model Deal {
 }
 
 model Conversation {
-  id            String              @id @default(cuid())
-  agencyId      String
-  agency        Agency              @relation(fields: [agencyId], references: [id], onDelete: Cascade)
-  contactId     String
-  contact       Contact             @relation(fields: [contactId], references: [id], onDelete: Cascade)
-  channel       ConversationChannel
-  lastMessageAt DateTime?
-  status        ConversationStatus   @default(OPEN)
-  assignedToId  String?
-  assignedTo    User?                @relation("AssignedConversations", fields: [assignedToId], references: [id], onDelete: SetNull)
-  unreadCount   Int                  @default(0)
-  messages      Message[]
+  id                 String              @id @default(cuid())
+  agencyId           String
+  agency             Agency              @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  contactId          String
+  contact            Contact             @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  channel            ConversationChannel
+  lastMessageAt      DateTime?
+  status             ConversationStatus  @default(OPEN)
+  assignedToId       String?
+  assignedTo         User?               @relation("AssignedConversations", fields: [assignedToId], references: [id], onDelete: SetNull)
+  unreadCount        Int                 @default(0)
+  messages           Message[]
   leadQualifications LeadQualification[]
 
+  // Una sola conversacion por contacto y canal, para poder hacer upsert atomico.
+  @@unique([agencyId, contactId, channel])
   @@index([agencyId])
   @@index([contactId])
   @@index([assignedToId])
 }
 
 model Message {
-  id             String           @id @default(cuid())
-  conversationId String
-  conversation   Conversation     @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  direction      MessageDirection
-  content        String
-  status         String
-  sentAt         DateTime?
-  metadata       Json?
-  readAt         DateTime?
+  id                String             @id @default(cuid())
+  conversationId    String
+  conversation      Conversation       @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  direction         MessageDirection
+  content           String
+  status            String
+  sentAt            DateTime?
+  metadata          Json?
+  readAt            DateTime?
   leadQualification LeadQualification?
 
   @@index([conversationId])
@@ -197,7 +209,7 @@ model Workflow {
 }
 
 model WorkflowExecution {
-  id        String                  @id @default(cuid())
+  id         String                  @id @default(cuid())
   workflowId String
   workflow   Workflow                @relation(fields: [workflowId], references: [id], onDelete: Cascade)
   contactId  String
@@ -211,14 +223,14 @@ model WorkflowExecution {
 }
 
 model Form {
-  id              String           @id @default(cuid())
-  agencyId        String
-  agency          Agency           @relation(fields: [agencyId], references: [id], onDelete: Cascade)
-  name            String
-  fields          Json[]           @default([])
-  workflowId      String?
-  workflow        Workflow?        @relation(fields: [workflowId], references: [id], onDelete: SetNull)
-  submissions     FormSubmission[]
+  id          String           @id @default(cuid())
+  agencyId    String
+  agency      Agency           @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  name        String
+  fields      Json[]           @default([])
+  workflowId  String?
+  workflow    Workflow?        @relation(fields: [workflowId], references: [id], onDelete: SetNull)
+  submissions FormSubmission[]
 
   @@index([agencyId])
 }
@@ -269,4 +281,46 @@ model LeadQualification {
   @@index([contactId])
   @@index([conversationId])
   @@index([isLead, leadScore])
+}
+
+enum TaskStatus {
+  pending
+  done
+}
+
+/// Nota manual de un vendedor sobre un contacto. Es el registro de "que se hablo".
+model Note {
+  id        String   @id @default(cuid())
+  agencyId  String
+  agency    Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  contactId String
+  contact   Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  authorId  String?
+  author    User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  body      String
+  createdAt DateTime @default(now())
+
+  @@index([agencyId])
+  @@index([contactId, createdAt])
+}
+
+/// Proximo paso sobre un contacto. Habilita el step create_task de los workflows,
+/// que hasta ahora se registraba como no implementado por falta de este modelo.
+model Task {
+  id           String     @id @default(cuid())
+  agencyId     String
+  agency       Agency     @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  contactId    String?
+  contact      Contact?   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  assignedToId String?
+  assignedTo   User?      @relation("AssignedTasks", fields: [assignedToId], references: [id], onDelete: SetNull)
+  title        String
+  description  String?
+  dueAt        DateTime?
+  status       TaskStatus @default(pending)
+  createdAt    DateTime   @default(now())
+  completedAt  DateTime?
+
+  @@index([agencyId, status])
+  @@index([contactId])
 }

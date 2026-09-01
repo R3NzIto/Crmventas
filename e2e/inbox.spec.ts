@@ -17,22 +17,23 @@ test("inbox creates sales follow-up, marks hot lead and changes status", async (
 
   await login(page);
   await page.goto("/dashboard/inbox");
-  await page.getByPlaceholder("Buscar en inbox").fill(stamp);
+  await page.getByTestId("inbox-search").fill(stamp);
 
-  await expect(page.getByText(`E2EInbox ${stamp}`)).toBeVisible();
-  await expect(page.getByText("Sin oportunidad abierta")).toBeVisible();
+  // El nombre del contacto es dato, no presentacion: se sigue afirmando por texto.
+  await expect(page.getByTestId("inbox-contact-name")).toHaveText(`E2EInbox ${stamp}`);
+  await expect(page.getByTestId("inbox-deal-title")).toHaveText("Sin oportunidad abierta");
 
-  await page.getByRole("button", { name: "Crear deal" }).click();
-  await expect(page.getByText("Lead manual:")).toBeVisible();
+  await page.getByTestId("inbox-create-deal").click();
+  await expect(page.getByTestId("inbox-deal-title")).toContainText("Lead manual:");
 
-  await page.getByRole("button", { name: "Hot lead" }).click();
-  await expect(page.locator("span", { hasText: "Hot lead" })).toBeVisible();
+  await page.getByTestId("inbox-mark-hot-lead").click();
+  await expect(page.getByTestId("inbox-hot-lead-badge")).toBeVisible();
 
-  await page.getByRole("button", { name: "Posponer" }).click();
-  await expect(page.locator("span", { hasText: "Pospuesta" })).toBeVisible();
+  await page.getByTestId("inbox-snooze").click();
+  await expect(page.getByTestId("inbox-status-badge")).toHaveText("Pospuesta");
 
-  await page.getByRole("button", { name: "Reabrir" }).click();
-  await expect(page.locator("span", { hasText: "Pendiente" })).toBeVisible();
+  await page.getByTestId("inbox-toggle-status").click();
+  await expect(page.getByTestId("inbox-status-badge")).toHaveText("Pendiente");
 
   const conversation = await prisma.conversation.findUnique({
     where: { id: conversationId },

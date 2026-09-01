@@ -5,6 +5,9 @@ import { signOut } from "next-auth/react";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Button } from "@/components/ui/button";
 import { DashboardNav } from "@/app/(dashboard)/dashboard-nav";
+import { CommandPalette } from "@/components/ui/command-palette";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { brandPalette, isValidBrandColor } from "@/lib/brand";
 
 interface MeResponse {
   data: {
@@ -19,33 +22,6 @@ interface MeResponse {
       plan: string;
     };
   };
-}
-
-function hexToHsl(hex: string): string {
-  const normalized = hex.replace("#", "");
-  const red = parseInt(normalized.slice(0, 2), 16) / 255;
-  const green = parseInt(normalized.slice(2, 4), 16) / 255;
-  const blue = parseInt(normalized.slice(4, 6), 16) / 255;
-  const max = Math.max(red, green, blue);
-  const min = Math.min(red, green, blue);
-  let hue = 0;
-  let saturation = 0;
-  const lightness = (max + min) / 2;
-
-  if (max !== min) {
-    const delta = max - min;
-    saturation = lightness > 0.5 ? delta / (2 - max - min) : delta / (max + min);
-    if (max === red) {
-      hue = (green - blue) / delta + (green < blue ? 6 : 0);
-    } else if (max === green) {
-      hue = (blue - red) / delta + 2;
-    } else {
-      hue = (red - green) / delta + 4;
-    }
-    hue *= 60;
-  }
-
-  return `${Math.round(hue)} ${Math.round(saturation * 100)}% ${Math.round(lightness * 100)}%`;
 }
 
 export function DashboardShell({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -65,10 +41,10 @@ export function DashboardShell({ children }: Readonly<{ children: React.ReactNod
 
   const style = useMemo(() => {
     const primaryColor = me?.agency.primaryColor;
-    if (!primaryColor || !/^#[0-9a-f]{6}$/i.test(primaryColor)) {
+    if (!isValidBrandColor(primaryColor)) {
       return undefined;
     }
-    return { "--primary": hexToHsl(primaryColor) } as CSSProperties;
+    return brandPalette(primaryColor);
   }, [me]);
 
   return (
@@ -79,8 +55,8 @@ export function DashboardShell({ children }: Readonly<{ children: React.ReactNod
             <Building2 className="h-4 w-4" />
           </div>
           <div className="min-w-0">
-            <p className="truncate text-display-md font-semibold leading-6 text-primary">{me?.agency.name ?? "CRM Ventas"}</p>
-            <p className="truncate text-label-sm uppercase text-secondary">{me?.agency.plan ?? "Workspace de agencia"}</p>
+            <p className="truncate text-body-lg font-semibold leading-tight tracking-[-0.01em] text-on-surface">{me?.agency.name ?? "CRM Ventas"}</p>
+            <p className="truncate text-label-sm uppercase tracking-wider text-secondary">{me?.agency.plan ?? "Workspace de agencia"}</p>
           </div>
         </div>
         <DashboardNav />
@@ -102,6 +78,8 @@ export function DashboardShell({ children }: Readonly<{ children: React.ReactNod
           <p className="truncate text-label-sm text-secondary">CRM, inbox, formularios y automatizaciones</p>
         </div>
         <div className="flex items-center gap-stack-sm">
+          <CommandPalette />
+          <ThemeToggle />
           <Button variant="ghost" className="h-9 w-9 px-0 text-secondary hover:bg-surface-container-low hover:text-primary" aria-label="Notificaciones">
             <Bell className="h-4 w-4" />
           </Button>

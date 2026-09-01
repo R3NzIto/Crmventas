@@ -1,11 +1,13 @@
 "use client";
 
-import { Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Plus, RefreshCw, Trash2, Users } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SkeletonRows } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
 
 interface AgencyUser {
   id: string;
@@ -137,7 +139,7 @@ export default function AgencyUsersRoute() {
         </div>
       </div>
 
-      {error ? <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div> : null}
+      {error ? <div className="rounded-md bg-destructive-container px-3 py-2.5 text-body-sm text-destructive-container-foreground">{error}</div> : null}
 
       <div className="overflow-hidden rounded-lg border">
         <table className="w-full text-sm">
@@ -151,15 +153,16 @@ export default function AgencyUsersRoute() {
           </thead>
           <tbody>
             {loading ? (
-              <tr>
-                <td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">
-                  Cargando usuarios...
-                </td>
-              </tr>
+              <SkeletonRows rows={4} columns={4} />
             ) : users.length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">
-                  No se encontraron usuarios.
+                <td colSpan={4}>
+                  <EmptyState
+                    icon={Users}
+                    title="Todavía no hay usuarios"
+                    description="Sumá a tu equipo para repartir conversaciones y oportunidades."
+                    compact
+                  />
                 </td>
               </tr>
             ) : (

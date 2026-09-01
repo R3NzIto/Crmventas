@@ -2,41 +2,151 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Paleta
+ *
+ * Una sola familia de gris, tintada en frio (hue 215). Antes los bordes eran
+ * gris verdoso (hue 139-144) sobre superficies azuladas (hue 212-225): mezclar
+ * dos familias de gris es lo que ensuciaba toda la interfaz.
+ *
+ * Un solo acento: el verde de marca. El azul terciario pasa a rol informativo,
+ * desaturado, para que no compita con el primario.
+ */
 :root {
-  --background: 225 100% 99%;
-  --foreground: 213 63% 12%;
-  --surface: 225 100% 99%;
-  --surface-bright: 225 100% 99%;
-  --surface-dim: 214 75% 88%;
-  --surface-container: 219 100% 95%;
+  color-scheme: light;
+
+  --background: 215 30% 99%;
+  --foreground: 215 45% 11%;
+
+  --surface: 215 30% 99%;
+  --surface-bright: 0 0% 100%;
+  --surface-dim: 215 20% 91%;
   --surface-container-lowest: 0 0% 100%;
-  --surface-container-low: 219 100% 97%;
-  --surface-container-high: 215 100% 93%;
-  --surface-container-highest: 212 94% 91%;
-  --muted: 219 100% 97%;
-  --muted-foreground: 220 13% 40%;
-  --border: 144 13% 76%;
-  --outline: 139 6% 45%;
-  --outline-variant: 144 13% 76%;
-  --primary: 161 100% 21%;
+  --surface-container-low: 215 33% 98%;
+  --surface-container: 215 28% 96%;
+  --surface-container-high: 215 25% 93%;
+  --surface-container-highest: 215 22% 90%;
+
+  /* Faltaban en el config: 52 usos de text-on-surface/text-on-background
+     no generaban ningun CSS y heredaban el color del body por accidente. */
+  --on-surface: 215 45% 11%;
+  --on-surface-variant: 215 15% 38%;
+  --on-background: 215 45% 11%;
+
+  --muted: 215 28% 96%;
+  --muted-foreground: 215 14% 42%;
+
+  --border: 215 18% 87%;
+  --outline: 215 12% 52%;
+  --outline-variant: 215 18% 87%;
+
+  --primary: 161 72% 24%;
   --primary-foreground: 0 0% 100%;
-  --primary-container: 162 100% 26%;
-  --primary-container-foreground: 133 100% 98%;
-  --primary-fixed: 151 88% 75%;
-  --primary-fixed-dim: 153 61% 63%;
-  --primary-fixed-foreground: 157 100% 7%;
-  --secondary: 224 15% 40%;
-  --secondary-container: 224 84% 92%;
-  --secondary-container-foreground: 224 18% 36%;
-  --tertiary: 212 100% 37%;
-  --tertiary-container: 215 78% 51%;
-  --tertiary-container-foreground: 270 100% 99%;
-  --tertiary-fixed: 220 100% 92%;
-  --tertiary-fixed-dim: 218 100% 84%;
-  --destructive: 0 75% 42%;
+  --primary-container: 161 68% 30%;
+  --primary-container-foreground: 0 0% 100%;
+  --primary-fixed: 161 55% 90%;
+  --primary-fixed-dim: 161 40% 78%;
+  --primary-fixed-foreground: 161 80% 12%;
+
+  --secondary: 215 15% 38%;
+  --secondary-container: 215 28% 94%;
+  --secondary-container-foreground: 215 25% 28%;
+
+  --tertiary: 212 45% 42%;
+  --tertiary-container: 212 45% 46%;
+  --tertiary-container-foreground: 0 0% 100%;
+  --tertiary-fixed: 212 45% 94%;
+  --tertiary-fixed-dim: 212 40% 86%;
+
+  --destructive: 4 62% 44%;
   --destructive-foreground: 0 0% 100%;
-  --destructive-container: 6 100% 92%;
-  --destructive-container-foreground: 357 100% 29%;
+  --destructive-container: 4 70% 95%;
+  --destructive-container-foreground: 4 70% 30%;
+
+  /* Estados semanticos. Existen en las dos variantes para que los badges no
+     queden como chips de tema claro flotando sobre la UI oscura. */
+  --success: 152 55% 30%;
+  --success-container: 152 55% 93%;
+  --success-container-foreground: 152 65% 22%;
+  --warning: 38 70% 40%;
+  --warning-container: 38 85% 92%;
+  --warning-container-foreground: 33 75% 28%;
+  --info: 212 55% 42%;
+  --info-container: 212 70% 94%;
+  --info-container-foreground: 212 65% 30%;
+
+  /* Sombras tintadas con el hue de la paleta. El negro puro a baja opacidad
+     de Tailwind lava el color de las superficies. */
+  --shadow-color: 215 40% 20%;
+  --shadow-sm: 0 1px 2px hsl(var(--shadow-color) / 0.06), 0 1px 3px hsl(var(--shadow-color) / 0.05);
+  --shadow-md: 0 2px 4px hsl(var(--shadow-color) / 0.06), 0 4px 12px hsl(var(--shadow-color) / 0.07);
+  --shadow-lg: 0 8px 24px hsl(var(--shadow-color) / 0.1), 0 2px 6px hsl(var(--shadow-color) / 0.06);
+}
+
+.dark {
+  color-scheme: dark;
+
+  /* Nunca negro puro: se usa un carbon tintado con el mismo hue. */
+  --background: 215 30% 7%;
+  --foreground: 215 20% 95%;
+
+  --surface: 215 30% 7%;
+  --surface-bright: 215 24% 14%;
+  --surface-dim: 215 32% 5%;
+  --surface-container-lowest: 215 32% 5%;
+  --surface-container-low: 215 28% 9%;
+  --surface-container: 215 26% 11%;
+  --surface-container-high: 215 24% 14%;
+  --surface-container-highest: 215 22% 18%;
+
+  --on-surface: 215 20% 95%;
+  --on-surface-variant: 215 14% 70%;
+  --on-background: 215 20% 95%;
+
+  --muted: 215 26% 11%;
+  --muted-foreground: 215 14% 65%;
+
+  --border: 215 18% 22%;
+  --outline: 215 12% 55%;
+  --outline-variant: 215 18% 22%;
+
+  --primary: 161 55% 62%;
+  --primary-foreground: 161 80% 8%;
+  --primary-container: 161 50% 54%;
+  --primary-container-foreground: 161 80% 8%;
+  --primary-fixed: 161 40% 22%;
+  --primary-fixed-dim: 161 35% 30%;
+  --primary-fixed-foreground: 161 55% 88%;
+
+  --secondary: 215 14% 70%;
+  --secondary-container: 215 24% 18%;
+  --secondary-container-foreground: 215 18% 82%;
+
+  --tertiary: 212 55% 70%;
+  --tertiary-container: 212 40% 34%;
+  --tertiary-container-foreground: 0 0% 100%;
+  --tertiary-fixed: 212 30% 20%;
+  --tertiary-fixed-dim: 212 28% 26%;
+
+  --destructive: 4 70% 66%;
+  --destructive-foreground: 4 80% 10%;
+  --destructive-container: 4 40% 24%;
+  --destructive-container-foreground: 4 70% 90%;
+
+  --success: 152 45% 60%;
+  --success-container: 152 35% 18%;
+  --success-container-foreground: 152 50% 80%;
+  --warning: 38 65% 62%;
+  --warning-container: 36 45% 18%;
+  --warning-container-foreground: 38 70% 78%;
+  --info: 212 60% 68%;
+  --info-container: 212 40% 20%;
+  --info-container-foreground: 212 60% 82%;
+
+  --shadow-color: 215 60% 2%;
+  --shadow-sm: 0 1px 2px hsl(var(--shadow-color) / 0.4), 0 1px 3px hsl(var(--shadow-color) / 0.3);
+  --shadow-md: 0 2px 4px hsl(var(--shadow-color) / 0.4), 0 4px 12px hsl(var(--shadow-color) / 0.35);
+  --shadow-lg: 0 8px 24px hsl(var(--shadow-color) / 0.5), 0 2px 6px hsl(var(--shadow-color) / 0.4);
 }
 
 * {
@@ -46,10 +156,37 @@
 body {
   background: hsl(var(--background));
   color: hsl(var(--foreground));
-  font-family: Inter, ui-sans-serif, system-ui, "Segoe UI", Arial, sans-serif;
+  font-family: var(--font-sans), Inter, ui-sans-serif, system-ui, "Segoe UI", Arial, sans-serif;
   font-size: 14px;
   line-height: 20px;
   letter-spacing: 0;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Titulos: evita que quede una palabra huerfana en la ultima linea. */
+h1,
+h2,
+h3,
+h4 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+/*
+ * Cifras tabulares en todo lo que sea dato: montos, scores, contadores,
+ * telefonos y fechas. Sin esto las columnas numericas bailan entre filas.
+ */
+table,
+th,
+td,
+time,
+[data-numeric] {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
 }
 
 ::-webkit-scrollbar {
@@ -68,4 +205,15 @@ body {
 
 ::-webkit-scrollbar-thumb:hover {
   background: hsl(var(--outline));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

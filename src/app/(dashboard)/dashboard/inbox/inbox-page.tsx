@@ -1,11 +1,13 @@
 "use client";
 
-import { ArrowLeft, CircleDollarSign, Flame, Kanban, Mail, MessageCircle, Moon, Phone, Send, Sparkles } from "lucide-react";
+import { ArrowLeft, CircleDollarSign, Flame, Inbox, Kanban, Mail, MessageCircle, Moon, Phone, Send, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { SkeletonList } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
 
 type Channel = "email" | "sms" | "whatsapp";
 type Status = "OPEN" | "CLOSED" | "SNOOZED";
@@ -67,9 +69,9 @@ const channelLabels: Record<Channel, string> = {
 };
 
 const channelStyles: Record<Channel, string> = {
-  email: "bg-blue-100 text-blue-700",
-  sms: "bg-amber-100 text-amber-700",
-  whatsapp: "bg-emerald-100 text-emerald-700"
+  email: "bg-info-container text-info-container-foreground",
+  sms: "bg-warning-container text-warning-container-foreground",
+  whatsapp: "bg-success-container text-success-container-foreground"
 };
 
 function contactName(contact: InboxContact): string {
@@ -88,22 +90,22 @@ function ChannelIcon({ channel }: { channel: Channel }) {
 
 function leadScoreClass(score: number): string {
   if (score >= 80) {
-    return "bg-emerald-100 text-emerald-700";
+    return "bg-success-container text-success-container-foreground";
   }
   if (score >= 60) {
-    return "bg-amber-100 text-amber-700";
+    return "bg-warning-container text-warning-container-foreground";
   }
-  return "bg-slate-100 text-slate-600";
+  return "bg-surface-container text-secondary";
 }
 
 function statusClass(status: Status): string {
   if (status === "OPEN") {
-    return "bg-emerald-100 text-emerald-700";
+    return "bg-success-container text-success-container-foreground";
   }
   if (status === "SNOOZED") {
-    return "bg-amber-100 text-amber-700";
+    return "bg-warning-container text-warning-container-foreground";
   }
-  return "bg-slate-100 text-slate-600";
+  return "bg-surface-container text-secondary";
 }
 
 function statusLabel(status: Status): string {
@@ -250,7 +252,12 @@ export function InboxPage() {
           <h1 className="text-headline-sm text-on-surface">Mensajes</h1>
           <p className="text-body-sm text-secondary">Email, SMS y WhatsApp en una sola bandeja.</p>
           </div>
-          <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar en inbox" />
+          <Input
+            data-testid="inbox-search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Buscar en inbox"
+          />
           <div className="flex gap-1 overflow-x-auto rounded bg-surface-container p-1">
             {(["all", "email", "sms", "whatsapp"] as const).map((item) => (
               <button
@@ -274,10 +281,15 @@ export function InboxPage() {
           </select>
         </div>
         <div className="max-h-[32rem] overflow-y-auto md:h-[calc(100vh-13rem)] md:max-h-none">
-          {error ? <p className="p-4 text-body-sm text-red-600">{error}</p> : null}
-          {listLoading ? <p className="p-4 text-body-sm text-secondary">Cargando conversaciones...</p> : null}
+          {error ? <p className="p-4 text-body-sm text-destructive">{error}</p> : null}
+          {listLoading ? <SkeletonList items={5} /> : null}
           {!listLoading && !error && conversations.length === 0 ? (
-            <p className="p-4 text-body-sm text-secondary">No se encontraron conversaciones.</p>
+            <EmptyState
+              icon={Inbox}
+              title="Sin conversaciones"
+              description="Cuando entre un mensaje por email, SMS o WhatsApp va a aparecer acá."
+              compact
+            />
           ) : null}
           {!listLoading && !error ? conversations.map((conversation) => {
             const lastMessage = conversation.messages[0];
@@ -332,13 +344,19 @@ export function InboxPage() {
                   <ArrowLeft className="h-4 w-4" />
                 </Button>
                 <div>
-                  <h2 className="text-headline-sm text-on-surface">{contactName(selected.contact)}</h2>
+                  <h2 data-testid="inbox-contact-name" className="text-headline-sm text-on-surface">
+                    {contactName(selected.contact)}
+                  </h2>
                   <div className="mt-1 flex flex-wrap items-center gap-2">
                     <span className="text-body-sm text-secondary">{channelLabels[selected.channel]}</span>
-                    <span className={cn("rounded px-2 py-0.5 text-xs", statusClass(selected.status))}>{statusLabel(selected.status)}</span>
+                    <span data-testid="inbox-status-badge" className={cn("rounded px-2 py-0.5 text-xs", statusClass(selected.status))}>
+                      {statusLabel(selected.status)}
+                    </span>
                     {selected.unreadCount > 0 ? <span className="rounded bg-primary px-2 py-0.5 text-xs text-primary-foreground">Sin leer</span> : null}
                     {selected.contact.tags.includes("hot-lead") ? (
-                      <span className="rounded bg-red-100 px-2 py-0.5 text-xs text-red-700">Hot lead</span>
+                      <span data-testid="inbox-hot-lead-badge" className="rounded bg-destructive-container px-2 py-0.5 text-xs text-destructive-container-foreground">
+                        Hot lead
+                      </span>
                     ) : null}
                   </div>
                 </div>
@@ -347,18 +365,23 @@ export function InboxPage() {
                 <Button variant="outline" onClick={() => void patchConversation("mark_as_read")} disabled={actionLoading}>
                   Marcar leída
                 </Button>
-                <Button variant="outline" onClick={() => void patchConversation("snooze")} disabled={actionLoading}>
+                <Button data-testid="inbox-snooze" variant="outline" onClick={() => void patchConversation("snooze")} disabled={actionLoading}>
                   <Moon className="h-4 w-4" />
                   Posponer
                 </Button>
-                <Button variant="outline" onClick={() => void patchConversation(selected.status === "OPEN" ? "close" : "reopen")} disabled={actionLoading}>
+                <Button
+                  data-testid="inbox-toggle-status"
+                  variant="outline"
+                  onClick={() => void patchConversation(selected.status === "OPEN" ? "close" : "reopen")}
+                  disabled={actionLoading}
+                >
                   {selected.status === "OPEN" ? "Cerrar" : "Reabrir"}
                 </Button>
               </div>
             </header>
-            {actionError ? <div className="border-b border-red-200 bg-red-50 px-4 py-2 text-body-sm text-red-700">{actionError}</div> : null}
+            {actionError ? <div className="border-b border-outline-variant bg-destructive-container px-4 py-2 text-body-sm text-destructive-container-foreground">{actionError}</div> : null}
             {selected.leadQualifications[0] ? (
-              <div className="border-b border-outline-variant bg-emerald-50 px-4 py-3 text-body-sm">
+              <div className="border-b border-outline-variant bg-success-container px-4 py-3 text-body-sm">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={cn("rounded px-2 py-0.5 text-xs font-medium", leadScoreClass(selected.leadQualifications[0].leadScore))}>
                     Lead {selected.leadQualifications[0].leadScore}
@@ -366,14 +389,16 @@ export function InboxPage() {
                   <span className="rounded bg-background px-2 py-0.5 text-xs">{selected.leadQualifications[0].intent}</span>
                   <span className="rounded bg-background px-2 py-0.5 text-xs">{selected.leadQualifications[0].urgency}</span>
                 </div>
-                <p className="mt-2 text-emerald-950">{selected.leadQualifications[0].recommendedAction}</p>
+                <p className="mt-2 text-success-container-foreground">{selected.leadQualifications[0].recommendedAction}</p>
               </div>
             ) : null}
             <div className="grid gap-3 border-b border-outline-variant bg-surface-container-lowest p-4 lg:grid-cols-[1fr_auto]">
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <CircleDollarSign className="h-4 w-4 text-secondary" />
-                  <p className="text-body-sm font-semibold text-on-surface">{selectedDeal ? selectedDeal.title : "Sin oportunidad abierta"}</p>
+                  <p data-testid="inbox-deal-title" className="text-body-sm font-semibold text-on-surface">
+                    {selectedDeal ? selectedDeal.title : "Sin oportunidad abierta"}
+                  </p>
                   {selectedDeal ? <span className="rounded bg-surface-container px-2 py-0.5 text-label-sm text-secondary">{selectedDeal.stage.name}</span> : null}
                 </div>
                 <p className="text-body-sm text-secondary">
@@ -391,12 +416,12 @@ export function InboxPage() {
                     </Link>
                   </Button>
                 ) : (
-                  <Button variant="outline" onClick={() => void patchConversation("create_deal")} disabled={actionLoading}>
+                  <Button data-testid="inbox-create-deal" variant="outline" onClick={() => void patchConversation("create_deal")} disabled={actionLoading}>
                     <CircleDollarSign className="h-4 w-4" />
                     Crear deal
                   </Button>
                 )}
-                <Button variant="outline" onClick={() => void patchConversation("mark_hot_lead")} disabled={actionLoading}>
+                <Button data-testid="inbox-mark-hot-lead" variant="outline" onClick={() => void patchConversation("mark_hot_lead")} disabled={actionLoading}>
                   <Flame className="h-4 w-4" />
                   Hot lead
                 </Button>

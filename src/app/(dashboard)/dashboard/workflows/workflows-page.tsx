@@ -1,11 +1,13 @@
 "use client";
 
-import { Plus, RefreshCw, Trash2, Workflow as WorkflowIcon } from "lucide-react";
+import { Plus, RefreshCw, Trash2, Workflow, Workflow as WorkflowIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SkeletonList } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
 
 type TriggerType = "contact_created" | "tag_added" | "stage_changed" | "form_submitted" | "message_received" | "lead_qualified";
 type ActionType = "send_email" | "add_tag" | "move_pipeline_stage" | "wait_delay" | "create_task" | "send_message";
@@ -219,15 +221,15 @@ function executionStatusLabel(status: WorkflowExecution["status"]): string {
 
 function executionStatusClass(status: WorkflowExecution["status"]): string {
   if (status === "completed") {
-    return "bg-emerald-100 text-emerald-700";
+    return "bg-success-container text-success-container-foreground";
   }
   if (status === "failed") {
-    return "bg-red-100 text-red-700";
+    return "bg-destructive-container text-destructive-container-foreground";
   }
   if (status === "running") {
-    return "bg-amber-100 text-amber-700";
+    return "bg-warning-container text-warning-container-foreground";
   }
-  return "bg-slate-100 text-slate-600";
+  return "bg-surface-container text-secondary";
 }
 
 function logEntryLabel(entry: WorkflowExecutionLogEntry): string {
@@ -552,12 +554,12 @@ export function WorkflowsPage() {
             Actualizar
           </Button>
         </div>
-        {error ? <div className="m-4 rounded border border-red-200 bg-red-50 px-3 py-2 text-body-sm text-red-700">{error}</div> : null}
+        {error ? <div className="m-4 rounded bg-destructive-container px-3 py-2.5 text-body-sm text-destructive-container-foreground">{error}</div> : null}
         <div className="max-h-[28rem] overflow-y-auto md:h-[calc(100vh-12rem)] md:max-h-none">
           {loading ? (
-            <p className="p-4 text-body-sm text-secondary">Cargando automatizaciones...</p>
+            <SkeletonList items={3} />
           ) : workflows.length === 0 ? (
-            <p className="p-4 text-body-sm text-secondary">Todavía no hay automatizaciones.</p>
+            <EmptyState icon={Workflow} title="Sin automatizaciones" description="Creá una para que el seguimiento de leads corra solo." compact />
           ) : (
             workflows.map((workflow) => (
               <button
@@ -571,7 +573,7 @@ export function WorkflowsPage() {
                     <p className="truncate text-sm font-semibold">{workflow.name}</p>
                     <p className="mt-1 truncate text-xs text-muted-foreground">{describeTrigger(workflow.trigger)}</p>
                   </div>
-                  <span className={`rounded px-1.5 py-0.5 text-xs ${workflow.isActive ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
+                  <span className={`rounded px-1.5 py-0.5 text-xs ${workflow.isActive ? "bg-success-container text-success-container-foreground" : "bg-surface-container text-secondary"}`}>
                     {workflow.isActive ? "Activa" : "Inactiva"}
                   </span>
                 </div>
@@ -627,7 +629,7 @@ export function WorkflowsPage() {
                 <h3 className="font-semibold">Ejecuciones recientes</h3>
               </div>
               {selectedWorkflow.executions.length === 0 ? (
-                <p className="p-4 text-sm text-muted-foreground">Todavía no hay ejecuciones.</p>
+                <EmptyState icon={Workflow} title="Sin ejecuciones" description="Cuando se dispare el trigger vas a ver acá cada paso." compact />
               ) : (
                 <div className="divide-y">
                   {selectedWorkflow.executions.map((execution) => (
@@ -670,7 +672,9 @@ export function WorkflowsPage() {
             </div>
           </div>
         ) : (
-          <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Creá una automatización para empezar.</div>
+          <div className="flex h-full items-center justify-center">
+            <EmptyState icon={Workflow} title="Elegí una automatización" description="Seleccioná una de la lista para ver su trigger, sus pasos y su historial." />
+          </div>
         )}
       </main>
     </section>

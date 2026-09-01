@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { Edit, Plus, RefreshCw, Search, Trash2, Users } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SkeletonRows } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
 
 interface ContactRow {
   id: string;
@@ -179,7 +182,6 @@ export function ContactsPage() {
     <section className="flex min-h-[calc(100vh-64px)] flex-col gap-stack-lg p-container-padding">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-label-sm uppercase text-primary">CRM</p>
           <h1 className="text-display-lg text-on-background">Contactos</h1>
           <p className="text-body-md text-secondary">Gestiona clientes, leads y partners de la agencia.</p>
         </div>
@@ -244,15 +246,14 @@ export function ContactsPage() {
         </Button>
       </div>
 
-      {error ? <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-body-sm text-red-700">{error}</div> : null}
+      {error ? <div className="rounded bg-destructive-container px-3 py-2.5 text-body-sm text-destructive-container-foreground">{error}</div> : null}
 
-      <div className="flex flex-1 flex-col overflow-hidden rounded-lg border border-outline-variant bg-surface-container-lowest shadow-sm">
-        <div className="flex items-center justify-between border-b border-outline-variant bg-surface-bright px-4 py-3">
+      <div className="flex flex-1 flex-col overflow-hidden rounded-xl border border-outline-variant bg-surface-container-lowest shadow-sm">
+        <div className="flex items-center justify-between border-b border-outline-variant px-4 py-3">
           <div className="flex items-center gap-2 text-label-md text-secondary">
-            <Users className="h-4 w-4" />
-            {contacts.length} contactos
+            <Users className="h-4 w-4" strokeWidth={1.75} />
+            {contacts.length} {contacts.length === 1 ? "contacto" : "contactos"}
           </div>
-          <p className="text-label-sm uppercase text-secondary">Tabla CRM</p>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[52rem] border-collapse text-left">
@@ -268,15 +269,21 @@ export function ContactsPage() {
             </thead>
             <tbody className="divide-y divide-outline-variant">
               {loading ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-body-sm text-secondary">
-                    Cargando contactos...
-                  </td>
-                </tr>
+                <SkeletonRows rows={6} columns={6} />
               ) : contacts.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-body-sm text-secondary">
-                    No se encontraron contactos con los filtros actuales.
+                  <td colSpan={6}>
+                    <EmptyState
+                      icon={Users}
+                      title="Sin contactos que mostrar"
+                      description="No hay contactos que coincidan con los filtros actuales. Probá limpiar la búsqueda o cargá el primero."
+                      action={
+                        <Button onClick={openCreateDialog}>
+                          <Plus className="h-4 w-4" />
+                          Nuevo contacto
+                        </Button>
+                      }
+                    />
                   </td>
                 </tr>
               ) : (
@@ -287,8 +294,14 @@ export function ContactsPage() {
                         <div className="flex h-8 w-8 items-center justify-center rounded-full border border-outline-variant bg-surface-container text-label-md font-semibold text-primary">
                           {initials(contact)}
                         </div>
-                        <div>
-                          <p className="text-body-sm font-semibold text-on-surface">{contactName(contact)}</p>
+                        <div className="min-w-0">
+                          <Link
+                            href={`/dashboard/contacts/${contact.id}`}
+                            data-testid="contact-link"
+                            className="block truncate text-body-sm font-semibold text-on-surface underline-offset-4 hover:text-primary hover:underline"
+                          >
+                            {contactName(contact)}
+                          </Link>
                           <p className="text-label-sm text-secondary">{contact.id.slice(0, 8)}</p>
                         </div>
                       </div>
