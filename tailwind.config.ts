@@ -104,7 +104,10 @@ const config: Config = {
         "stack-sm": "8px"
       },
       fontFamily: {
-        sans: ["var(--font-sans)", "Inter", "ui-sans-serif", "system-ui", "Segoe UI", "Arial", "sans-serif"]
+        sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "Segoe UI", "Arial", "sans-serif"],
+        // La voz del sistema: oraciones que la interfaz le dice al usuario,
+        // nunca datos crudos ni chrome. Ver .voz en globals.css.
+        serif: ["var(--font-serif)", "Georgia", "ui-serif", "serif"]
       },
       // Tracking negativo en los tamanios grandes y positivo en las etiquetas
       // chicas: sin eso los titulos se ven flojos y las labels apretadas.

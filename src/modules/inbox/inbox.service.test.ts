@@ -283,7 +283,8 @@ describe("inbox service", () => {
       title: "Lead manual: Ada Lovelace",
       value: 0,
       closeDate: null,
-      status: "open"
+      status: "open",
+      createdAt: new Date("2026-01-01T00:00:00.000Z")
     });
     const service = createInboxService(providersMock());
 

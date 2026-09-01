@@ -118,6 +118,7 @@ function dealFixture(overrides: Partial<Deal> = {}): Deal {
     value: 0,
     closeDate: null,
     status: "open",
+    createdAt: new Date("2026-01-01T00:00:00.000Z"),
     ...overrides
   };
 }
@@ -140,6 +141,32 @@ describe("lead ai service", () => {
     process.env.OPENAI_API_KEY = originalKey;
   });
 
+  it("writes an imperative recommendedAction naming the contact when no OpenAI key is configured", async () => {
+    const originalKey = process.env.OPENAI_API_KEY;
+    process.env.OPENAI_API_KEY = "";
+    const service = createLeadAiService();
+
+    const result = await service.classifyText("Can you send pricing for the automation package?", "Ada");
+
+    // Se muestra tal cual en la cola del dashboard: tiene que nombrar a la
+    // persona y arrancar con un verbo concreto, no un texto generico.
+    expect(result.recommendedAction).toContain("Ada");
+    expect(result.recommendedAction).toMatch(/^(Respondele|Coordiná|Derivá|Descartá|Revisá)/);
+    process.env.OPENAI_API_KEY = originalKey;
+  });
+
+  it("still writes a usable sentence when the contact name is not available", async () => {
+    const originalKey = process.env.OPENAI_API_KEY;
+    process.env.OPENAI_API_KEY = "";
+    const service = createLeadAiService();
+
+    const result = await service.classifyText("Can you send pricing for the automation package?");
+
+    expect(result.recommendedAction).not.toContain("undefined");
+    expect(result.recommendedAction).not.toContain("  ");
+    process.env.OPENAI_API_KEY = originalKey;
+  });
+
   it("persists qualification and fires lead_qualified workflow", async () => {
     const originalKey = process.env.OPENAI_API_KEY;
     process.env.OPENAI_API_KEY = "";
@@ -155,8 +182,13 @@ describe("lead ai service", () => {
     vi.mocked(prisma.deal.create).mockResolvedValue(dealFixture());
     const service = createLeadAiService();
 
+    const classifyTextSpy = vi.spyOn(service, "classifyText");
+
     const qualification = await service.qualifyMessage("message-1");
 
+    // Sin este dato, el prompt no tiene forma de nombrar a la persona en la
+    // oracion que despues se ve en la cola del dashboard.
+    expect(classifyTextSpy).toHaveBeenCalledWith(message.content, "Ada");
     expect(qualification?.leadScore).toBe(88);
     expect(prisma.leadQualification.upsert).toHaveBeenCalledWith(
       expect.objectContaining({

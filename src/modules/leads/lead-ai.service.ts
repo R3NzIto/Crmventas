@@ -38,7 +38,28 @@ export type LeadQualificationWithRelations = Prisma.LeadQualificationGetPayload<
   };
 }>;
 
-function heuristicQualification(content: string): LeadQualificationResult {
+/**
+ * Sin OPENAI_API_KEY, no hay forma de generar una oracion libre a partir del
+ * contenido: se arma con una plantilla fija por intencion. Sigue siendo una
+ * orden concreta ("Respondele a Ada con el precio"), no un texto generico.
+ */
+function heuristicRecommendedAction(intent: string, name: string | undefined): string {
+  const who = name ? `a ${name} ` : "";
+  switch (intent) {
+    case "pricing":
+      return `Respondele ${who}con el precio y las condiciones del plan.`.replace("  ", " ");
+    case "demo":
+      return `Coordiná ${who}una llamada para la demo que pidió.`.replace("  ", " ");
+    case "support":
+      return `Derivá ${who}la consulta a soporte, no es una venta.`.replace("  ", " ");
+    case "spam":
+      return "Descartá este mensaje, no es un lead real.";
+    default:
+      return `Revisá el mensaje ${name ? `de ${name} ` : ""}y decidí el siguiente paso.`.replace("  ", " ");
+  }
+}
+
+function heuristicQualification(content: string, contactFirstName?: string): LeadQualificationResult {
   const text = content.toLowerCase();
   const pricing = /\b(price|pricing|cost|quote|budget|how much|plan|package|precio|cotiz|cuanto)\b/i.test(text);
   const demo = /\b(demo|call|meeting|schedule|book|consulta|reunion|llamada)\b/i.test(text);
@@ -54,7 +75,7 @@ function heuristicQualification(content: string): LeadQualificationResult {
     intent,
     urgency,
     summary: content.slice(0, 180) || "Inbound message received.",
-    recommendedAction: leadScore >= 70 ? "Follow up with a sales response and create a deal." : "Review manually before sales follow-up.",
+    recommendedAction: heuristicRecommendedAction(intent, contactFirstName),
     suggestedTags: leadScore >= 70 ? ["ai-lead", intent] : ["ai-reviewed", intent]
   };
 }
@@ -68,12 +89,12 @@ function extractOutputText(response: { output_text?: string; output?: unknown })
 
 export function createLeadAiService() {
   return {
-    async classifyText(rawContent: string): Promise<LeadQualificationResult> {
+    async classifyText(rawContent: string, contactFirstName?: string): Promise<LeadQualificationResult> {
       // Un mensaje entrante lo escribe un tercero: sin recorte, el costo por request no tiene techo.
       const content = rawContent.slice(0, MAX_CLASSIFIED_CHARS);
 
       if (!process.env.OPENAI_API_KEY) {
-        return heuristicQualification(content);
+        return heuristicQualification(content, contactFirstName);
       }
 
       const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
@@ -82,8 +103,29 @@ export function createLeadAiService() {
         input: [
           {
             role: "system",
-            content:
-              "Classify inbound CRM messages for sales lead qualification. Return only structured JSON. Be conservative: support requests and spam are not sales leads."
+            // recommendedAction se muestra tal cual en la cola del dashboard como
+            // la oracion que la app le dice al vendedor. Un texto generico tipo
+            // "Review manually" ahi se lee vacio de sentido — tiene que ser una
+            // orden concreta que el vendedor pueda ejecutar sin pensar.
+            content: [
+              "Classify inbound CRM messages for sales lead qualification. Return only structured JSON.",
+              "Be conservative: support requests and spam are not sales leads.",
+              "",
+              "recommendedAction is the single most important field. It is shown verbatim to a",
+              "salesperson as the one sentence telling them what to do right now. Rules for it:",
+              "- Write it in Spanish (Argentina), imperative mood, one sentence, under 20 words.",
+              "- Start with a concrete verb: Respondele, Coordiná, Mandale, Llamá, Revisá — never",
+              '  vague verbs like "Review", "Follow up", "Consider", "Evaluate".',
+              contactFirstName
+                ? `- Naturally include the contact's first name (${contactFirstName}) once, near the start.`
+                : "- The contact's name is unknown here; write the sentence without a name.",
+              "- Name the concrete next step from the message content itself (what they asked for,",
+              "  the specific objection, the deadline they mentioned), not a generic category.",
+              '- Bad: "Review manually before sales follow-up." Bad: "Follow up with the lead."',
+              contactFirstName
+                ? `- Good: "Respondele a ${contactFirstName} con el precio del plan anual que pidió."`
+                : '- Good: "Respondele con el precio del plan anual que pidió."'
+            ].join("\n")
           },
           {
             role: "user",
@@ -100,10 +142,10 @@ export function createLeadAiService() {
 
       const outputText = extractOutputText(response);
       if (!outputText) {
-        return heuristicQualification(content);
+        return heuristicQualification(content, contactFirstName);
       }
       const parsed = leadQualificationResultSchema.safeParse(JSON.parse(outputText));
-      return parsed.success ? parsed.data : heuristicQualification(content);
+      return parsed.success ? parsed.data : heuristicQualification(content, contactFirstName);
     },
 
     async qualifyMessage(messageId: string): Promise<LeadQualificationWithRelations | null> {
@@ -121,7 +163,7 @@ export function createLeadAiService() {
         return null;
       }
 
-      const result = await this.classifyText(message.content);
+      const result = await this.classifyText(message.content, message.conversation.contact.firstName || undefined);
       const qualification = await prisma.leadQualification.upsert({
         where: { messageId: message.id },
         update: {

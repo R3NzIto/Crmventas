@@ -8,18 +8,16 @@ test.afterAll(async () => {
 test("login opens the commercial dashboard", async ({ page }) => {
   await login(page);
 
-  // Los data-testid sobreviven a cambios de copy y de estructura: el rediseno
-  // puede reescribir estos titulos sin volver rojo el test.
+  // El rediseno fusiono pipeline/leads/inbox en una sola cola priorizada:
+  // ya no hay tres secciones separadas, hay un unico dashboard-queue.
   await expect(page.getByTestId("dashboard-title")).toBeVisible();
-  await expect(page.getByTestId("dashboard-pipeline-section")).toBeVisible();
-  await expect(page.getByTestId("dashboard-leads-section")).toBeVisible();
-  await expect(page.getByTestId("dashboard-inbox-section")).toBeVisible();
+  await expect(page.getByTestId("dashboard-queue")).toBeVisible();
 });
 
 test("dashboard keeps an accessible heading structure", async ({ page }) => {
   await login(page);
 
-  // Chequeo de accesibilidad separado: los testid no verifican que el titulo
+  // Chequeo de accesibilidad separado: el testid no verifica que el titulo
   // siga siendo un heading real, y eso si es un contrato con el usuario.
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });

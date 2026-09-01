@@ -15,6 +15,9 @@ playwright-report/
 graphify-out/
 graphify_report.md/
 
+# Bocetos del canvas de diseno (mockups .dc.html, no forman parte de la app).
+design/
+
 # Skills de agentes instaladas localmente (npx skills add).
 # Si el equipo las quiere compartidas, versionar skills-lock.json y quitarlo de aca.
 .agents/

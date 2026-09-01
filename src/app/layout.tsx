@@ -1,18 +1,27 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { Familjen_Grotesk, Literata } from "next/font/google";
 import "./globals.css";
 
 /*
- * La familia se declaraba como "Inter" en el config y en el CSS, pero nunca se
- * cargaba: sin next/font ni <link>, el navegador caia al font del sistema.
- * Plus Jakarta Sans tiene mas caracter que Inter y se sostiene bien a 13-14px,
- * que es donde vive una tabla de CRM.
+ * Dos familias con trabajos distintos, no una sola para todo:
+ * Familjen Grotesk es el chrome de la interfaz (nav, tablas, botones, datos).
+ * Literata es la voz del sistema — el texto que la app le "dice" al usuario
+ * (las oraciones del dashboard, el timeline de un contacto, las automatizaciones).
+ * La letra le indica al usuario quien esta hablando: la maquina o el dato crudo.
  */
-const sans = Plus_Jakarta_Sans({
+const sans = Familjen_Grotesk({
   subsets: ["latin"],
   display: "swap",
   weight: ["400", "500", "600", "700"],
   variable: "--font-sans"
+});
+
+const serif = Literata({
+  subsets: ["latin"],
+  display: "swap",
+  weight: ["400", "500"],
+  style: ["normal", "italic"],
+  variable: "--font-serif"
 });
 
 export const metadata: Metadata = {
@@ -22,7 +31,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="es" className={sans.variable}>
+    <html lang="es" className={`${sans.variable} ${serif.variable}`}>
       <body>{children}</body>
     </html>
   );

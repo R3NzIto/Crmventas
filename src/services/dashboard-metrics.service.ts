@@ -1,156 +1,177 @@
 import { prisma } from "@/lib/prisma";
 
-export interface DashboardMetricCard {
-  label: string;
-  value: string;
-  helper: string;
-  /** La metrica principal del workspace: se destaca en el tablero. */
-  emphasis?: boolean;
-}
-
-export interface DashboardRecentLead {
+export interface DashboardQueueItem {
   id: string;
-  contactName: string;
-  score: number;
-  intent: string;
-  urgency: string;
-  recommendedAction: string;
-}
-
-export interface DashboardRecentConversation {
-  id: string;
+  contactId: string;
   contactName: string;
   channel: string;
-  unreadCount: number;
+  /** null = todavia sin calificar por la IA. */
+  score: number | null;
+  /** La oracion completa que se muestra: viene de la IA (recommendedAction) o de una plantilla. */
+  sentence: string;
+  detail: string;
+  openDealValue: number | null;
   lastMessageAt: Date | null;
-  lastMessage: string;
 }
 
-export interface DashboardPipelineStage {
+export interface DashboardDaySummary {
+  pipelineValue: number;
+  openDealCount: number;
+  /** null cuando no hay deals ganados con fecha de cierre para promediar. */
+  avgCloseDays: number | null;
+  openConversationCount: number;
+}
+
+export interface DashboardTask {
   id: string;
-  name: string;
-  dealCount: number;
-  value: number;
+  title: string;
+  dueAt: Date | null;
 }
 
 export interface DashboardMetrics {
-  cards: DashboardMetricCard[];
-  pipelineStages: DashboardPipelineStage[];
-  recentLeads: DashboardRecentLead[];
-  recentConversations: DashboardRecentConversation[];
+  queue: DashboardQueueItem[];
+  summary: DashboardDaySummary;
+  tasks: DashboardTask[];
 }
+
+/** Cuantos items entran en la cola visible antes de mandar al usuario a la lista completa. */
+const QUEUE_VISIBLE_LIMIT = 4;
+/** Pool de candidatos sobre el que se ordena por score en JS antes de recortar. */
+const QUEUE_CANDIDATE_POOL = 24;
+const TASKS_LIMIT = 2;
 
 function contactName(contact: { firstName: string; lastName: string; email: string | null; phone: string | null }): string {
   return `${contact.firstName} ${contact.lastName}`.trim() || contact.email || contact.phone || "Contacto sin nombre";
 }
 
 function currency(value: number): string {
-  return new Intl.NumberFormat("es-AR", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 0
-  }).format(value);
+  return new Intl.NumberFormat("es-AR", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
+}
+
+const CHANNEL_LABEL: Record<string, string> = { email: "Email", sms: "SMS", whatsapp: "WhatsApp" };
+
+function relativeTime(value: Date | null): string {
+  if (!value) {
+    return "Sin actividad";
+  }
+  const diffMs = Date.now() - value.getTime();
+  const hours = Math.floor(diffMs / (1000 * 60 * 60));
+  if (hours < 1) {
+    return "hace instantes";
+  }
+  if (hours < 24) {
+    return `hace ${hours} ${hours === 1 ? "hora" : "horas"}`;
+  }
+  const days = Math.floor(hours / 24);
+  return `hace ${days} ${days === 1 ? "día" : "días"}`;
+}
+
+/**
+ * La oracion de la cola. Si hay calificacion de IA, es recommendedAction tal
+ * cual — se espera que ya venga imperativa (ver el prompt en lead-ai.service).
+ * Sin calificacion, cae a una plantilla fija: sigue siendo una oracion, no un
+ * dato crudo, aunque no tenga la voz de la IA.
+ */
+function buildSentence(name: string, recommendedAction: string | null, hasUnread: boolean): string {
+  if (recommendedAction) {
+    return recommendedAction;
+  }
+  return hasUnread ? `Revisá el mensaje de ${name}.` : `Seguí la conversación con ${name}.`;
 }
 
 export async function getDashboardMetrics(agencyId: string): Promise<DashboardMetrics> {
-  const [contactCount, openDeals, unreadConversations, hotLeadCount, pipeline, recentLeads, recentConversations] = await Promise.all([
-    prisma.contact.count({ where: { agencyId } }),
+  const [openDeals, wonDealsWithDates, openConversationCount, candidateConversations, pendingTasks] = await Promise.all([
     prisma.deal.findMany({
       where: { status: "open", contact: { agencyId } },
       select: { value: true }
     }),
-    prisma.conversation.count({
-      where: { agencyId, unreadCount: { gt: 0 } }
+    // createdAt es reciente para deals viejos (se agrego con la migracion), asi que
+    // el promedio puede quedar corto hasta que haya suficientes cierres nuevos.
+    prisma.deal.findMany({
+      where: { status: "won", closeDate: { not: null }, contact: { agencyId } },
+      select: { createdAt: true, closeDate: true }
     }),
-    prisma.leadQualification.count({
-      where: { agencyId, isLead: true, leadScore: { gte: 80 } }
-    }),
-    prisma.pipeline.findFirst({
-      where: { agencyId },
-      orderBy: { createdAt: "asc" },
-      include: {
-        stages: {
-          orderBy: { order: "asc" },
-          include: {
-            deals: {
-              where: { status: "open", contact: { agencyId } },
-              select: { value: true }
-            }
-          }
-        }
-      }
-    }),
-    prisma.leadQualification.findMany({
-      where: { agencyId, isLead: true },
-      orderBy: [{ leadScore: "desc" }, { createdAt: "desc" }],
-      take: 4,
-      include: {
-        contact: {
-          select: {
-            firstName: true,
-            lastName: true,
-            email: true,
-            phone: true
-          }
-        }
-      }
-    }),
+    prisma.conversation.count({ where: { agencyId, status: { not: "CLOSED" } } }),
     prisma.conversation.findMany({
-      where: { agencyId },
-      orderBy: [{ lastMessageAt: "desc" }, { id: "desc" }],
-      take: 4,
-      include: {
+      where: { agencyId, status: { not: "CLOSED" } },
+      orderBy: { lastMessageAt: "desc" },
+      take: QUEUE_CANDIDATE_POOL,
+      select: {
+        id: true,
+        channel: true,
+        unreadCount: true,
+        lastMessageAt: true,
         contact: {
           select: {
+            id: true,
             firstName: true,
             lastName: true,
             email: true,
-            phone: true
+            phone: true,
+            deals: { where: { status: "open" }, select: { value: true } }
           }
         },
-        messages: {
-          orderBy: { sentAt: "desc" },
+        leadQualifications: {
+          where: { isLead: true },
+          orderBy: { createdAt: "desc" },
           take: 1,
-          select: { content: true }
+          select: { leadScore: true, recommendedAction: true }
         }
       }
+    }),
+    prisma.task.findMany({
+      where: { agencyId, status: "pending" },
+      orderBy: [{ dueAt: "asc" }, { createdAt: "asc" }],
+      take: TASKS_LIMIT,
+      select: { id: true, title: true, dueAt: true }
     })
   ]);
 
   const openDealCount = openDeals.length;
   const pipelineValue = openDeals.reduce((total, deal) => total + deal.value, 0);
 
-  return {
-    cards: [
-      // El valor del pipeline encabeza: es la metrica por la que se mira un CRM de ventas.
-      { label: "Pipeline abierto", value: currency(pipelineValue), helper: `${openDealCount} oportunidades en juego`, emphasis: true },
-      { label: "Contactos", value: String(contactCount), helper: "Base total del workspace" },
-      { label: "Deals abiertos", value: String(openDealCount), helper: "Oportunidades sin cerrar" },
-      { label: "Inbox sin leer", value: String(unreadConversations), helper: "Conversaciones con respuesta pendiente" },
-      { label: "Leads calientes", value: String(hotLeadCount), helper: "Score IA de 80 o mas" }
-    ],
-    pipelineStages:
-      pipeline?.stages.map((stage) => ({
-        id: stage.id,
-        name: stage.name,
-        dealCount: stage.deals.length,
-        value: stage.deals.reduce((total, deal) => total + deal.value, 0)
-      })) ?? [],
-    recentLeads: recentLeads.map((lead) => ({
-      id: lead.id,
-      contactName: contactName(lead.contact),
-      score: lead.leadScore,
-      intent: lead.intent,
-      urgency: lead.urgency,
-      recommendedAction: lead.recommendedAction
-    })),
-    recentConversations: recentConversations.map((conversation) => ({
+  const closeDurations = wonDealsWithDates
+    .filter((deal): deal is typeof deal & { closeDate: Date } => deal.closeDate !== null)
+    .map((deal) => (deal.closeDate.getTime() - deal.createdAt.getTime()) / (1000 * 60 * 60 * 24));
+  const avgCloseDays = closeDurations.length > 0 ? Math.round(closeDurations.reduce((a, b) => a + b, 0) / closeDurations.length) : null;
+
+  const queueItems: DashboardQueueItem[] = candidateConversations.map((conversation) => {
+    const qualification = conversation.leadQualifications[0];
+    const openDealValue = conversation.contact.deals.reduce((total, deal) => total + deal.value, 0);
+    const name = contactName(conversation.contact);
+    const hasUnread = conversation.unreadCount > 0;
+
+    const detailParts = [
+      hasUnread ? `${conversation.unreadCount} sin leer` : relativeTime(conversation.lastMessageAt),
+      CHANNEL_LABEL[conversation.channel] ?? conversation.channel,
+      openDealValue > 0 ? `${currency(openDealValue)} abiertos` : null
+    ].filter((part): part is string => Boolean(part));
+
+    return {
       id: conversation.id,
-      contactName: contactName(conversation.contact),
+      contactId: conversation.contact.id,
+      contactName: name,
       channel: conversation.channel,
-      unreadCount: conversation.unreadCount,
-      lastMessageAt: conversation.lastMessageAt,
-      lastMessage: conversation.messages[0]?.content ?? "Sin mensajes todavía"
-    }))
+      score: qualification?.leadScore ?? null,
+      sentence: buildSentence(name, qualification?.recommendedAction ?? null, hasUnread),
+      detail: detailParts.join(" · "),
+      openDealValue: openDealValue > 0 ? openDealValue : null,
+      lastMessageAt: conversation.lastMessageAt
+    };
+  });
+
+  // Score mas alto primero; sin calificar va al final. Dentro de un mismo score,
+  // se respeta el orden de llegada (ya viene por lastMessageAt desc de la query).
+  queueItems.sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+
+  return {
+    queue: queueItems.slice(0, QUEUE_VISIBLE_LIMIT),
+    summary: {
+      pipelineValue,
+      openDealCount,
+      avgCloseDays,
+      openConversationCount
+    },
+    tasks: pendingTasks
   };
 }

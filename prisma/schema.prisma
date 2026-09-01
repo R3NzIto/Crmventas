@@ -152,6 +152,9 @@ model Deal {
   value     Float
   closeDate DateTime?
   status    DealStatus @default(open)
+  // Sin esto no se podia calcular un "cierre promedio" real: closeDate - createdAt.
+  // Los deals existentes quedan con la fecha de la migracion, no su alta real.
+  createdAt DateTime   @default(now())
 
   @@index([stageId])
   @@index([contactId])
