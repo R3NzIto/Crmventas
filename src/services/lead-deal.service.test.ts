@@ -54,7 +54,6 @@ function dealFixture(overrides: Partial<Deal> = {}): Deal {
     value: 0,
     closeDate: null,
     status: "open",
-    createdAt: new Date("2026-01-01T00:00:00.000Z"),
     ...overrides
   };
 }
